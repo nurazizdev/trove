@@ -190,7 +190,8 @@ def run_task(task: Task, config: RunConfig, ctx: EngineContext) -> TaskResult:
         oracle.factory.close()
 
     _build_findings(result)
-    _build_fixes(task, runner, result)
+    if not config.skip_fix:
+        _build_fixes(task, runner, result)
     _finalize_verdict(result)
     if ctx.llm is not None:
         result.cost_usd = max(result.cost_usd, ctx.llm.ledger().spent)

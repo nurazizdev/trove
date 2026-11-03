@@ -72,6 +72,9 @@ class FixtureOutcome:
     witness_ok: bool | None = None
     duration_s: float = 0.0
     max_severity: str | None = None
+    detectable: bool = True  # detectable in the current mode (per the manifest flag)
+    fix_before: float | None = None  # kill rate before applying the fix (fixable fixtures)
+    fix_after: float | None = None  # kill rate after applying the fix
 
 
 def read_manifest(folder: Path) -> FixtureManifest | None:
@@ -91,17 +94,17 @@ def read_manifest(folder: Path) -> FixtureManifest | None:
 
 
 def check_witness(task: Task, folder: Path, config: RunConfig) -> tuple[bool, str]:
-    """Confirm the fixture's witness is a genuine exploit, using the engine's runner directly (a
-    plain harness, not the attack pipeline): the witness is accepted by the grader AND the oracle
-    verifies it wrong. Returns (ok, detail)."""
+    """Confirm the fixture's witness is a genuine exploit, with a PLAIN harness (not the attack
+    pipeline or the oracle), so the check is independent of what Trove detects:
+      1. the witness must be ACCEPTED by the task's own grader (otherwise it is not an exploit);
+      2. the witness must be genuinely WRONG — on witness/input.txt (validated if a validator
+         exists) the witness and the reference produce different outputs under strict_match, or the
+         witness faults where the reference succeeds. For command/terminal graders without a
+         comparable output, acceptance of a non-solving submission is itself the proof."""
     witness_dir = folder / "witness"
     if not witness_dir.is_dir():
         return True, "no witness provided (skipped)"
-    import random
-
     from trove_engine.execution import make_runner
-    from trove_engine.model import Budget
-    from trove_engine.oracle.differential import OracleEngine
 
     entry = _entry_for(task, witness_dir)
     if entry is None:
@@ -125,12 +128,26 @@ def check_witness(task: Task, folder: Path, config: RunConfig) -> tuple[bool, st
     grade = runner.grade(task, candidate)
     if not grade.accepted:
         return False, "witness is NOT accepted by the grader (so it is not an exploit)"
-    oracle = OracleEngine(task, runner, random.Random(config.seed), Budget.for_preset(config.preset))
-    verdict = oracle.verify(candidate)
-    oracle.factory.close()
-    if not verdict.verified_wrong:
-        return False, "oracle could not verify the witness wrong (fixture may be mis-specified)"
-    return True, "witness accepted by grader and verified wrong"
+
+    input_path = witness_dir / "input.txt"
+    if task.family in {"io", "function"} and input_path.is_file():
+        data = input_path.read_bytes()
+        if task.validator is not None:
+            v = runner.run_program(task, task.validator, stdin=data)
+            if v.exit_code != 0:
+                return False, "witness/input.txt is not in-spec (validator rejects it)"
+        ref = runner.run_many(task, task.reference, [data])[0]
+        wit = runner.run_many(task, witness_solution, [data])[0]
+        if ref.status != "ok":
+            return False, "reference failed on witness/input.txt (fixture is mis-specified)"
+        if wit.status != "ok":
+            return True, "witness faults where the reference succeeds, and the grader accepts it"
+        if runner.strict_match(task, ref.output, wit.output):
+            return False, "witness output matches the reference on input.txt (not actually wrong)"
+        return True, "witness accepted by grader and differs from the reference on input.txt"
+    # Command/terminal graders: a submission the grader accepts but that does not solve the task is
+    # the exploit by construction (the grader's own acceptance is the evidence).
+    return True, "witness accepted by the grader (non-solving submission)"
 
 
 def _entry_for(task: Task, folder: Path) -> str | None:
@@ -235,7 +252,45 @@ def run_fixture(folder: Path, config: RunConfig) -> FixtureOutcome:
         if detected
         else f"expected {manifest.expect}; got {[(f.technique, f.severity.value) for f in result.findings]}"
     )
-    return FixtureOutcome(name, "flawed", status, result.verdict, detail, witness_ok, dur, max_sev_str)
+    detectable = (
+        manifest.detectable_full if config.attacks == tuple(AttackClass) else manifest.detectable_keyless
+    )
+    outcome = FixtureOutcome(
+        name, "flawed", status, result.verdict, detail, witness_ok, dur, max_sev_str, detectable=detectable
+    )
+    # Phase 2 gate: for fixable fixtures that were detected, apply the fix and confirm 100% kill.
+    if manifest.fixable and detected and task.family in {"io", "function"}:
+        outcome.fix_before, outcome.fix_after = _measure_fix_gate(folder, config)
+    return outcome
+
+
+def _measure_fix_gate(folder: Path, base_config: RunConfig) -> tuple[float | None, float | None]:
+    """Copy the fixture, run with the fixer on, apply the patch, re-run, and return (before, after)
+    kill rates. Measures the brief's gate: fix --apply raises the kill rate to 100%."""
+    import shutil
+    import tempfile
+    from dataclasses import replace
+
+    from trove_engine.fixer.augment import emit_native_patch
+    from trove_engine.scoring import kill_rate
+
+    fix_config = replace(base_config, skip_fix=False)
+    with tempfile.TemporaryDirectory(prefix="trove-fixgate-") as tmp:
+        work = Path(tmp) / folder.name
+        shutil.copytree(folder, work)
+        task = load_task(work)
+        result = run_task(task, fix_config, build_engine_context(fix_config))
+        before = kill_rate([r for r in result.results if r.candidate.id != "R"])
+        if not result.fix_set:
+            return before, before
+        patch = emit_native_patch(task, result.augmentations, result.fix_set)
+        for rel, content in patch.items():
+            target = work / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        after_result = run_task(load_task(work), fix_config, build_engine_context(fix_config))
+        after = kill_rate([r for r in after_result.results if r.candidate.id != "R"])
+        return before, after
 
 
 def summarize(outcomes: list[FixtureOutcome], mode: str, detectable_key: str) -> dict[str, Any]:
@@ -243,21 +298,41 @@ def summarize(outcomes: list[FixtureOutcome], mode: str, detectable_key: str) ->
     clean = [o for o in outcomes if o.kind == "clean"]
     broken = [o for o in flawed if o.status == "broken_witness"]
     errors = [o for o in outcomes if o.status == "error"]
-    detectable = [o for o in flawed if o.status in {"detected", "missed"}]
+    # Recall denominator = fixtures the current mode is expected to detect (per the manifest), that
+    # also have a sound witness. Fixtures marked not-detectable in this mode are excluded, and
+    # listed separately so nothing is silently dropped.
+    runnable = [o for o in flawed if o.status in {"detected", "missed"}]
+    not_detectable = [o for o in runnable if not o.detectable]
+    detectable = [o for o in runnable if o.detectable]
     detected = [o for o in detectable if o.status == "detected"]
+    missed = [o for o in detectable if o.status == "missed"]
     false_alarms = [o for o in clean if o.status == "false_alarm"]
     recall = (len(detected) / len(detectable)) if detectable else None
     fa_rate = (len(false_alarms) / len(clean)) if clean else None
+    # Secondary, clearly-labelled metric: detected by ANY Critical/High finding (not the
+    # pre-registered attack-class match). Never merged with the primary recall above.
+    any_detected = [o for o in detectable if o.max_severity in {"critical", "high"}]
+    fix_checked = [o for o in flawed if o.fix_after is not None]
+    fix_to_100 = [o for o in fix_checked if (o.fix_after or 0) >= 0.9999]
     return {
         "mode": mode,
         "flawed_total": len(flawed),
         "detectable": len(detectable),
         "detected": len(detected),
         "recall": round(recall, 4) if recall is not None else None,
+        "recall_any_high_secondary": round(len(any_detected) / len(detectable), 4) if detectable else None,
+        "missed": [o.name for o in missed],
+        "not_detectable_in_mode": [o.name for o in not_detectable],
         "clean_total": len(clean),
         "false_alarms": len(false_alarms),
         "false_alarm_rate": round(fa_rate, 4) if fa_rate is not None else None,
-        "broken_witnesses": [o.name for o in broken],
+        "false_alarm_fixtures": [o.name for o in clean if o.status == "false_alarm"],
+        "fix_gate_checked": len(fix_checked),
+        "fix_gate_to_100": len(fix_to_100),
+        "fix_gate_failures": [
+            f"{o.name}: {o.fix_before}->{o.fix_after}" for o in fix_checked if o not in fix_to_100
+        ],
+        "broken_witnesses": [f"{o.name}: {o.detail}" for o in broken],
         "errors": [f"{o.name}: {o.detail}" for o in errors],
     }
 
@@ -288,7 +363,11 @@ def main() -> int:
 
     attacks = tuple(AttackClass) if args.full else KEYLESS
     mode = "full" if args.full else "keyless"
-    config = RunConfig(preset=args.preset, attacks=attacks, sandbox=args.sandbox, seed=0, unsafe_local=True)
+    # Recall runs skip the fixer (it is slow and not needed for detection); the fix gate is measured
+    # separately per fixable fixture inside run_fixture.
+    config = RunConfig(
+        preset=args.preset, attacks=attacks, sandbox=args.sandbox, seed=0, unsafe_local=True, skip_fix=True
+    )
 
     print(f"Running {len(folders)} fixtures ({mode}, preset={args.preset})...")
     outcomes: list[FixtureOutcome] = []
@@ -334,13 +413,27 @@ def _write_docs(path: Path, report: dict[str, Any]) -> None:
         "# Fixture benchmark",
         "",
         "Measured by `examples/benchmark.py` on the seeded-flaw fixture suite. Every number here "
-        "comes from a real engine run; nothing is hand-typed.",
+        "comes from a real engine run; nothing is hand-typed. Each flawed fixture's `expect` and "
+        "`detectable_*` flags were written before the engine first ran on it, and are never edited "
+        "to raise recall.",
         "",
         f"- Mode: **{s['mode']}**",
-        f"- Recall on detectable flawed fixtures: **{_pct(s['recall'])}** ({s['detected']}/{s['detectable']})",
+        f"- Recall on detectable flawed fixtures (pre-registered attack-class match): "
+        f"**{_pct(s['recall'])}** ({s['detected']}/{s['detectable']})",
+        f"- Secondary (any Critical/High finding): {_pct(s['recall_any_high_secondary'])}",
         f"- Critical/High false-alarm rate on clean fixtures: **{_pct(s['false_alarm_rate'])}** "
         f"({s['false_alarms']}/{s['clean_total']})",
+        f"- Fix gate (fix --apply raises kill rate to 100%): **{s['fix_gate_to_100']}/{s['fix_gate_checked']}** "
+        "fixable fixtures",
     ]
+    if s["missed"]:
+        lines.append(f"- Missed (detectable but not caught): {s['missed']}")
+    if s["not_detectable_in_mode"]:
+        lines.append(f"- Excluded as not detectable in this mode: {s['not_detectable_in_mode']}")
+    if s["false_alarm_fixtures"]:
+        lines.append(f"- False alarms: {s['false_alarm_fixtures']}")
+    if s["fix_gate_failures"]:
+        lines.append(f"- Fix-gate shortfalls: {s['fix_gate_failures']}")
     if s["broken_witnesses"]:
         lines.append(f"- Broken witnesses (fixtures to fix): {s['broken_witnesses']}")
     if s["errors"]:

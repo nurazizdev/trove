@@ -482,6 +482,7 @@ class RunConfig:
     models: dict[str, str] = field(default_factory=dict)
     reference_runs: int = 5  # flakiness check
     out_dir: Path | None = None
+    skip_fix: bool = False  # skip augmentation/fix-set generation (recall benchmarks don't need it)
 
 
 @dataclass(frozen=True)

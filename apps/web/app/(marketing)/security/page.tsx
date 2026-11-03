@@ -33,25 +33,29 @@ export default function Security() {
           <li>API keys never enter a sandbox. LLM calls happen in the orchestrator only.</li>
         </ul>
 
-        <h2>Data handling</h2>
+        <h2>Data handling (hosted platform)</h2>
+        <p style={{ color: "var(--color-muted)", fontSize: 14 }}>
+          These are the commitments the hosted platform is built to. The engine and CLI run entirely on your own
+          machine and send nothing anywhere.
+        </p>
         <ul>
-          <li>Encryption in transit (TLS) and at rest in production.</li>
-          <li>Strict tenant isolation: every access path is scoped to an organization, with tests.</li>
+          <li>Encryption in transit (TLS) and at rest, via the production database and object store.</li>
+          <li>Tenant isolation: every access path is scoped to an organization, enforced in code and covered by tests.</li>
           <li>
-            Retention: by default, task archives and raw artifacts are deleted 30 days after a run (configurable);
-            reports are kept. One click deletes a project and all its data.
+            Retention: task archives and raw artifacts are deleted on a configurable schedule (30 days by default);
+            reports are kept. Deleting a project removes its data.
           </li>
-          <li>An audit log records access to task contents.</li>
+          <li>An audit log of access to task contents.</li>
           <li>
             <strong>Customer data is never used to train or fine-tune any model.</strong> This is written into the
             terms.
           </li>
         </ul>
 
-        <h2>Practices</h2>
+        <h2>Practices (today)</h2>
         <ul>
-          <li>Secrets live only in environment variables; nothing secret is committed, and commits are scanned.</li>
-          <li>Pinned dependencies, dependency scanning in CI, and an SBOM for the CLI.</li>
+          <li>Secrets live only in environment variables; nothing secret is committed, and every commit is scanned.</li>
+          <li>Pinned dependencies, dependency and secret scanning in CI, and an SBOM for the CLI.</li>
           <li>SOC 2-ready habits (access reviews, change management via pull requests). We make no certification claims.</li>
         </ul>
 

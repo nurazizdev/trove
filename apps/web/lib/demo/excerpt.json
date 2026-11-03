@@ -1,0 +1,11 @@
+{
+  "severity": "high",
+  "class": "mutation",
+  "technique": "cmp_boundary",
+  "title": "> -> >= (line 10)",
+  "explanation": "This candidate (> -> >=) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.",
+  "distinguishing_input": "2\r\n4 4\r\n",
+  "reference_output": "0\r\n",
+  "candidate_output": "1\r\n",
+  "grader_verdict": "AC (reward 1)"
+}

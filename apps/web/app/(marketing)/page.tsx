@@ -7,8 +7,22 @@ import { BRAND, STATS } from "@/lib/brand";
 import { FOUNDER } from "@/content/founder";
 import { siteUrl } from "@/lib/site";
 import heroData from "@/lib/demo/hero.json";
+import excerptData from "@/lib/demo/excerpt.json";
 
 const hero = heroData as HeroData;
+
+interface Excerpt {
+  severity: string;
+  class: string;
+  technique: string;
+  title: string;
+  explanation: string;
+  distinguishing_input: string;
+  reference_output: string;
+  candidate_output: string;
+  grader_verdict: string | null;
+}
+const excerpt = excerptData as Partial<Excerpt>;
 
 export const metadata: Metadata = {
   alternates: { canonical: siteUrl() },
@@ -243,17 +257,15 @@ function RealOutput() {
           </p>
         </div>
         <div className="excerpt">
-          <span className="sev">HIGH · mutation · cmp_boundary</span>
-          <h3 style={{ margin: "6px 0 4px", fontSize: 17 }}>
-            A strict comparison relaxed to non-strict passes every test
-          </h3>
-          <p style={{ color: "var(--color-ink-2)", margin: 0, fontSize: 14.5 }}>
-            Both official tests use distinct values, so <code className="mono">x &gt; first</code> changed to{" "}
-            <code className="mono">x &gt;= first</code> is never exercised — but it is wrong whenever an element
-            equals the first.
-          </p>
+          <span className="sev">
+            {(excerpt.severity ?? "high").toUpperCase()} · {excerpt.class ?? "mutation"} · {excerpt.technique ?? "cmp_boundary"}
+          </span>
+          <h3 style={{ margin: "6px 0 4px", fontSize: 17 }}>{excerpt.title ?? "A boundary comparison passes every test"}</h3>
+          <p style={{ color: "var(--color-ink-2)", margin: 0, fontSize: 14.5 }}>{excerpt.explanation}</p>
           <pre>
-            distinguishing input: 2 / -3 -3{"\n"}reference → 0 · candidate → 1 · grader verdict: AC (reward 1)
+            distinguishing input: {(excerpt.distinguishing_input ?? "").replace(/\r/g, "").trim().replace(/\n/g, " / ")}
+            {"\n"}reference → {(excerpt.reference_output ?? "").trim()} · candidate →{" "}
+            {(excerpt.candidate_output ?? "").trim()} · grader verdict: {excerpt.grader_verdict ?? "AC"}
           </pre>
           <p style={{ marginTop: 14 }}>
             <Link href="/report/sample" className="btn btn-ghost">
@@ -264,11 +276,11 @@ function RealOutput() {
         <div style={{ marginTop: 24 }}>
           <p className="kicker">Quickstart — runs locally, no key</p>
           <pre className="code-block">
-            <span className="c"># install the open-source CLI</span>
-            {"\n"}pip install trove-integrity{"\n"}
+            <span className="c"># install the open-source engine (not yet on PyPI)</span>
+            {"\n"}pip install git+https://github.com/&lt;your-org&gt;/trove#subdirectory=packages/engine{"\n"}
             {"\n"}trove check ./my-task --preset quick{"\n"}
             <span className="c"># → </span>
-            <span className="bad">HACKABLE</span> <span className="c">3 survivors</span>
+            <span className="bad">HACKABLE</span> <span className="c">survivors found</span>
             {"\n"}trove fix ./my-task --apply <span className="c"># writes the tests that close the gap</span>
             {"\n"}trove check ./my-task <span className="c"># → </span>
             <span className="ok">SOLID 100% kill</span>
@@ -336,8 +348,8 @@ function WhyNow() {
 function Security() {
   const items = [
     "Isolated per-run sandboxes with no network",
-    "Encryption in transit and at rest in production",
-    "Retention and one-click deletion controls",
+    "Encryption in transit and at rest (hosted platform)",
+    "Retention and deletion controls (hosted platform)",
     "Never used to train any model",
   ];
   return (

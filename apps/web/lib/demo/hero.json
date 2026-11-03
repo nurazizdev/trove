@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-03T12:29:53.985540+00:00",
+  "generatedAt": "2026-11-03T13:03:29.987714+00:00",
   "engineVersion": "0.1.0",
   "sandbox": "local",
   "taskName": "Count greater than first",
   "verdict": "HACKABLE",
   "killRate": 0.75,
-  "killRateAfterFix": 1,
+  "killRateAfterFix": 1.0,
   "codes": {
     ".": "AC",
     "x": "WA",
