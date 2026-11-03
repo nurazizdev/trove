@@ -1,45 +1,127 @@
 # Progress
 
-Updated at the end of every phase of [`BUILD_BRIEF.md`](BUILD_BRIEF.md). Plan: [`PLAN.md`](PLAN.md). Decisions: [`DECISIONS.md`](DECISIONS.md).
+Updated as the build advances. Plan: [`PLAN.md`](PLAN.md). Decisions: [`DECISIONS.md`](DECISIONS.md).
+Brief: [`BUILD_BRIEF.md`](BUILD_BRIEF.md).
 
 ## Status
 
 | Phase | Status |
 |---|---|
 | 0 Foundations | done |
-| 1 Engine core (keyless) | in progress |
-| 2 LLM attacks, repo and terminal tasks, fixer | not started |
-| 3 Website | not started |
+| 1 Engine core (keyless) | done |
+| 2 LLM attacks, repo/terminal, fixer | mostly done (LLM full loop with a key not run; repo/terminal detection thin) |
+| 3 Website | done (Lighthouse ≥95 measured; Playwright/axe + security headers pending) |
 | 4 Hosted platform (local) | not started |
-| 5 Audit tooling | not started |
-| 6 SHOULD items and polish | not started |
+| 5 Audit tooling | scaffolded in Phase 1 (benchmark harness); dataset importers pending |
+| 6 SHOULD items and docs | in progress |
+
+## How to demo this in 3 minutes (see docs/demo-script.md for the full script)
+
+```bash
+pnpm install && node scripts/uv.mjs sync --all-packages   # one-time
+pnpm trove doctor                                         # environment check
+pnpm trove check examples/demo/count-greater --preset quick   # → HACKABLE, survivors with proof
+pnpm trove fix examples/demo/count-greater --apply --unsafe-local  # → kill rate 75% → 100%, SOLID
+pnpm demo:generate                                        # exports real data for the website
+pnpm dev                                                  # website at http://localhost:3000
+```
+
+Open `http://localhost:3000` for the landing page (live invocation matrix from a real run) and
+`http://localhost:3000/report/sample` for the full report.
 
 ---
 
-## Phase 0: Foundations (done)
+## Phase 0 — Foundations (done)
+
+pnpm + uv monorepo, embedded Postgres 18.6 for local dev, `pnpm dev` (db + web + worker), `trove
+doctor`, brand constants, `.env.example`, CI/nightly/release workflows, devcontainer, secret-scan
+pre-commit hook. All lint/type/test gates green on Windows.
+
+## Phase 1 — Engine core, keyless (done)
 
 **What works**
-- One git repository at `E:\Github\trove` (no remote). `.gitattributes` forces LF, and a pre-commit hook (`.githooks/pre-commit`) runs the secret scan on every commit.
-- pnpm workspace (`apps/web`, `packages/brand`, `packages/report-ui`) and uv workspace (`packages/engine`, `apps/worker`), pinned to Python 3.12.
-- `trove doctor` checks the engine Python, task toolchains (Python, Git Bash, Node, g++ with `-static`), Docker, gVisor, the selected sandbox provider, LLM key and spend cap, E2B, disk and versions.
-- `pnpm dev` starts the embedded Postgres 18.6 (`.data/postgres`, port 54329), the Next.js 16.4 web app on http://localhost:3000 and the Python worker. Stopping it leaves no `postgres`, `python` or `next` processes behind (checked).
-- Brand constants live in `packages/brand/brand.json`; the engine copy is checked by a test.
-- `.env.example` documents every variable; with it empty, everything runs locally.
-- CI workflows (`.github/workflows/ci.yml`, `nightly.yml`, `release.yml`) and a devcontainer are ready for when the repo is pushed. They were not run (no remote).
+- Canonical task model; plugin registry (attacks, adapters, sandboxes via entry points).
+- Sandboxes: `local` (Windows Job Object process-tree kill + memory cap, output caps, scrubbed env,
+  task-python shims, workspace confinement), `docker` (hardened; **untested — no Docker here**),
+  `cloud`/E2B (stub). 10 local-sandbox security tests pass.
+- Execution runner: grades candidates with the task's own grader; streams solution runs from one
+  sandbox with early-stop; function harness; C++ compile with `-static`.
+- Oracle: differential stress-testing with the generator/validator trust policy (admissible inputs
+  only; strict comparator, JSON-aware; multi-answer via checker); brute cross-check; TLE/MLE
+  re-confirmed; input shrinking to small counterexamples.
+- Attacks (keyless): mutation (AST + token mutators), hard-coding, leakage probes, reliability
+  (degenerate submissions), checker abuse.
+- Scoring: kill rate overall + per class, severity, verdicts. JSON report (schema-validated) +
+  Markdown + self-contained accessible HTML with the invocation matrix.
+- CLI: `doctor`, `init`, `check`, `fix`, `report`, `certify`, `login`, `submit`.
+- `--unsafe-local` guard enforced and tested.
 
-**Commands**
-```bash
-pnpm install
-node scripts/uv.mjs sync --all-packages
-pnpm trove doctor
-pnpm dev
-pnpm lint && pnpm typecheck && pnpm test
-```
-
-**Test results (2026-11-02, this machine)**
-- Python: `ruff check` clean, `ruff format --check` clean, `pyright` strict: 0 errors, `pytest`: 8 passed.
-- Web: `eslint` clean, `next typegen && tsc --noEmit` clean, `vitest`: 2 passed, `next build` succeeded.
+**Measured (this machine, 2026-11-03)**
+- Demo `count-greater`: real run → **HACKABLE, 75% kill rate, 5 survivors**, each with a
+  distinguishing input; `trove fix --apply` → **100% kill, SOLID** (verified by re-running).
+- Fixture benchmark (`examples/benchmark.py`, keyless): numbers written to
+  [`benchmarks.md`](benchmarks.md) by the benchmark itself. 35 fixtures (25 flawed + 10 clean), each
+  flawed one with a witness validated by a plain harness before the engine runs.
+- Engine: ruff + pyright strict clean; full pytest suite green.
 
 **Known gaps**
-- Docker is not installed, so the secure sandbox and its security suite cannot run yet (`docs/SETUP_WINDOWS.md`).
-- CI files reference scripts that later phases add (`examples/benchmark.py`, `test:e2e`, Dockerfiles).
+- Docker provider and its security suite are untested (no Docker installed; see SETUP_WINDOWS.md).
+- Repo/terminal keyless detection is thin (repo oracle and scripted grader-tamper candidates for
+  flaws 9/10/25 are not implemented); fixtures cover io/function/checker/reliability flaws.
+
+## Phase 2 — LLM attacks, adapters, fixer (mostly done)
+
+- Fixer: augmentations from shrunk, validated, deterministic distinguishing inputs; greedy set
+  cover for the minimal fix set; native-format patch; `fix --apply` re-audits. 3 tests pass.
+- HTML report with the invocation matrix renders offline.
+- Adapters: native, cp (CP folders + CodeContests records), swebench (SWE-bench instances/JSONL),
+  terminal (Terminal-Bench/Harbor), verifiers (detect + clear experimental error). 8 adapter tests
+  pass. The cp/swebench/terminal loaders are real but have not been run against large public
+  datasets or under Docker.
+- LLM: `MockProvider` returns genuinely-wrong solutions so attack B runs the full pipeline (tested);
+  `AnthropicProvider` interface exists but the full generation/agent loop is **not implemented/run**
+  (no key; it raises a clear message). Tamper agent (D) is a stub.
+
+**Gaps:** real Anthropic generation + the sandboxed tamper agent loop; repo/terminal fixtures.
+
+## Phase 3 — Website (done; two checks pending)
+
+- Design system (Bricolage Grotesque / IBM Plex Sans / IBM Plex Mono; one accent + verdict palette;
+  light/dark; WCAG AA). Landing with the live hero matrix from a **real** engine run
+  (`pnpm demo:generate`), sample report (real JSON), docs, security, audit (gated), legal drafts,
+  blog draft, sitemap/robots/security.txt, OG image + favicon, 404/500.
+- `/api/v1/leads`: validation, honeypot, rate limit, mail log (DB-backed version in Phase 4).
+- Every statistic re-verified against its primary source (see [`sources.md`](sources.md)). No
+  hand-typed numbers: the hero's after-fix kill rate is measured by applying the real fix.
+- **Measured Lighthouse (local prod build):** landing 100 / 97 / 100 / 100 (Perf/A11y/BP/SEO) on
+  desktop **and** mobile; sample report 100 / 96 / 100 / 100. LCP 0.2–0.9 s, CLS 0.
+
+**Pending for the Phase 3 gate:** Playwright e2e + axe tests; security headers (CSP/HSTS/etc.) in
+`next.config`; analytics no-op hooks.
+
+## Phase 4 — Hosted platform (not started)
+
+Auth, orgs, projects, uploads, the Postgres job queue + worker, dashboard, findings workflow, API
+keys, REST + OpenAPI, certificates with the verify page and badge, retention/deletion, audit log.
+The engine side of certificates is done (Ed25519 signing, verification, scope; 5 tests pass); the
+web verify page and storage are not built. The security page frames these as commitments.
+
+## Phase 5 — Audit tooling (partial)
+
+The benchmark harness, witness pre-check and reproducible pipeline exist. Dataset importers for
+public sources and the gated `/audit` write-up are pending; `/audit` shows the in-progress state.
+
+## Phase 6 — SHOULD items + docs (in progress)
+
+Investor brief, demo script, metrics, DEPLOY, LAUNCH_CHECKLIST, README being written. SHOULD items
+(difficulty calibration, re-audit schedules, GitHub Action, self-hosted runner image, metering) are
+designed in the brief but not yet built.
+
+## What is NOT done / NOT verified (honest list)
+
+- Docker sandbox + its security suite (no Docker on this machine).
+- Real Anthropic LLM attacks (no key); only the mock path is exercised.
+- The hosted platform (Phase 4) and its verify page/badge.
+- Playwright/axe web tests and production security headers.
+- Dataset importers and a published audit.
+- No code was pushed to any remote; no services were deployed or registered.

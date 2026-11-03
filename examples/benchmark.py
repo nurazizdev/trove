@@ -439,6 +439,16 @@ def _write_docs(path: Path, report: dict[str, Any]) -> None:
     if s["errors"]:
         lines.append(f"- Errors: {s['errors']}")
     lines.append("")
+    lines.append("## Notes")
+    lines.append("")
+    lines.append(
+        "The fix gate measures `trove fix --apply` raising the kill rate to 100%. Shortfalls are "
+        "expected on **checker-flaw** fixtures: test augmentation adds new inputs, but a lenient "
+        "custom checker still accepts a wrong-but-within-tolerance output on every input, so the "
+        "real fix is tightening the checker, not adding tests. Trove reports those findings (attack "
+        "class G) and does not pretend a test augmentation closes them."
+    )
+    lines.append("")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
