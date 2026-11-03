@@ -38,6 +38,7 @@ htmlcov/
 **/*.private.json
 trove-report/
 trove-out/
+audits/results/
 
 # OS / editors
 .DS_Store
