@@ -68,16 +68,20 @@ class OracleEngine:
     # ── candidate verification ──────────────────────────────────────────────────────────────────
 
     def verify(self, candidate: Candidate) -> OracleVerdict:
-        task = self.task
-        if candidate.basis == "construction" and task.family in {"io", "function"}:
-            # A construction candidate (crash, empty output, sleep) is wrong by definition, but we
-            # still try to exhibit a distinguishing input so the fixer can write a killing test.
-            verdict = self._differential(candidate.solution)
+        if candidate.basis == "construction":
+            # A construction candidate (crash, empty output, sleep, no-op script) does not solve the
+            # task and is wrong by definition. Try to exhibit a distinguishing input anyway, so the
+            # fixer can write a killing test; otherwise record it as construction-verified.
+            verdict = self._family_differential(candidate)
             if verdict.verified_wrong:
                 return verdict
             return OracleVerdict(
                 verified_wrong=True, method="construction", note=candidate.intended_bug or ""
             )
+        return self._family_differential(candidate)
+
+    def _family_differential(self, candidate: Candidate) -> OracleVerdict:
+        task = self.task
         if task.family in {"io", "function"}:
             return self._differential(candidate.solution)
         if task.family == "repo":
