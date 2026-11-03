@@ -4,10 +4,10 @@
 
 Trove is a test-integrity platform for teams that build RL environments and coding tasks for AI
 labs. It attacks each task's grader the way a reward-hacking model would — with mutants,
-plausible-but-wrong solutions, hard-coders, leakage probes, grader-reliability checks and a red-team
-tampering agent — reports exactly which wrong solutions get through, proves each finding with a
-distinguishing input, writes the minimal set of new tests that closes every gap, and issues a signed
-integrity certificate.
+plausible-but-wrong solutions, hard-coders, leakage probes and grader-reliability checks (a red-team
+grader-tampering agent is planned, not yet built) — reports exactly which wrong solutions get
+through, proves each finding with a distinguishing input, writes the minimal set of new tests that
+closes every gap, and issues a signed integrity certificate.
 
 ```bash
 pnpm install
@@ -19,8 +19,10 @@ pnpm dev        # website + local Postgres + worker at http://localhost:3000
 ```
 
 Runs fully locally with **zero accounts and zero API keys**. The mutation, hard-coding, leakage and
-reliability attacks need no model; adding an `ANTHROPIC_API_KEY` and a spend cap lights up the
-LLM attacks with no code changes.
+reliability attacks need no model; installing the optional `anthropic` extra
+(`node scripts/uv.mjs sync --all-packages --extra anthropic`) and adding an `ANTHROPIC_API_KEY` with
+a spend cap (`TROVE_MAX_COST_USD > 0`) lights up the plausible-wrong attack (B) — no code changes.
+(The grader-tampering agent is planned; a key does not enable it.)
 
 ## Repository
 

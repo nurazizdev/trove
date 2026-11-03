@@ -4,9 +4,9 @@ The open-source engine and CLI behind **Trove**: test integrity for RL environme
 
 Trove attacks the grader of an AI training task the way a reward-hacking model would. It submits
 provably wrong solutions (mutants of the reference, hard-coders, degenerate and exploit candidates,
-and, with an API key, LLM-written plausible-wrong solutions and a red-team tamper agent), reports
-exactly which ones the grader accepts, proves each finding with a distinguishing input, and writes
-the smallest set of new tests that rejects every survivor.
+and, with an API key, LLM-written plausible-wrong solutions; a red-team grader-tampering agent is
+planned but not yet implemented), reports exactly which ones the grader accepts, proves each finding
+with a distinguishing input, and writes the smallest set of new tests that rejects every survivor.
 
 ```bash
 pip install trove-integrity    # not published yet; install from the repository for now

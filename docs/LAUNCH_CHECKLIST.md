@@ -9,8 +9,12 @@ here has been done automatically.
 - [ ] Run `pnpm build` and `pnpm --filter @trove/web test:e2e` once on your machine.
 
 ## Turn on the engine's full power
-- [ ] Add `ANTHROPIC_API_KEY` and a `TROVE_MAX_COST_USD` cap to `.env` to enable the plausible-wrong
-      and tamper-agent attacks. Re-run `pnpm demo:generate` to add LLM candidates to the site.
+- [ ] Install the optional Anthropic extra (`node scripts/uv.mjs sync --all-packages --extra
+      anthropic`), then add `ANTHROPIC_API_KEY` and a `TROVE_MAX_COST_USD > 0` cap to `.env` to enable
+      the plausible-wrong attack (B). Re-run `pnpm demo:generate` to add LLM candidates to the site.
+      (The provider is implemented and unit-tested against a fake client but has not been run against
+      the live API — the first real run is a founder action.) The grader-tampering agent (D) is not
+      implemented, so a key does not enable it.
 - [ ] Install Docker Desktop with the WSL2 backend (see `docs/SETUP_WINDOWS.md`), then run the
       sandbox security suite: `node scripts/uv.mjs run pytest -m docker`.
 
