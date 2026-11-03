@@ -47,3 +47,4 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 apps/web/next-env.d.ts
+trove-certificate.json
