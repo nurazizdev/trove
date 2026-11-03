@@ -1,41 +1,47 @@
 """Python AST mutator: semantic mutants of a reference solution.
 
-Operators (section 6.3.A): arithmetic swaps, comparison-boundary shifts (`<`↔`<=`), constant ±1,
-boolean-operator swaps, dropped `not`, and negated `if` conditions. Each mutant applies exactly one
-operator at one site, so a surviving mutant points at a specific untested behavior.
+Operators (section 6.3.A): arithmetic swaps (binary and augmented), comparison-boundary shifts
+(`<`↔`<=`), constant ±1, boolean-operator swaps, dropped `not`, and negated `if`/`while`
+conditions. Each mutant applies exactly one operator at one site, so a surviving mutant points at a
+specific untested behavior.
 
-Mechanism: walk the parsed tree once and list every (site index, operator) opportunity. For each
-chosen opportunity, re-parse the source, locate the node by its position in `ast.walk` order, apply
-that one operator, and unparse. Re-parsing each time avoids sharing mutable nodes between mutants.
+Mechanism: parse once and list every (node, operator) opportunity. For each chosen opportunity,
+replace only that node's **source span** (located by `lineno`/`col_offset`) with the unparsed
+replacement. Editing the span rather than unparsing the whole tree keeps comments and formatting, so
+diffs show one changed token, and the same approach extends to repo tasks where a mutant must touch
+only specific lines. Opportunities are sampled round-robin by technique so a flood of constant
+mutants cannot crowd out a single boundary mutant within the budget.
 """
 
 from __future__ import annotations
 
 import ast
-import copy
 import random
-from collections.abc import Callable
+from collections import defaultdict
 from dataclasses import dataclass
 
-_ARITH_SWAP: dict[type[ast.operator], type[ast.operator]] = {
-    ast.Add: ast.Sub,
-    ast.Sub: ast.Add,
-    ast.Mult: ast.FloorDiv,
-    ast.FloorDiv: ast.Mult,
-    ast.Div: ast.Mult,
-    ast.Mod: ast.Mult,
+_ARITH_SWAP: dict[type[ast.operator], tuple[str, str]] = {
+    ast.Add: ("-", "+ -> -"),
+    ast.Sub: ("+", "- -> +"),
+    ast.Mult: ("//", "* -> //"),
+    ast.FloorDiv: ("*", "// -> *"),
+    ast.Div: ("*", "/ -> *"),
+    ast.Mod: ("*", "% -> *"),
 }
 
-_CMP_SHIFT: dict[type[ast.cmpop], tuple[type[ast.cmpop], str]] = {
-    ast.Lt: (ast.LtE, "< → <="),
-    ast.LtE: (ast.Lt, "<= → <"),
-    ast.Gt: (ast.GtE, "> → >="),
-    ast.GtE: (ast.Gt, ">= → >"),
-    ast.Eq: (ast.NotEq, "== → !="),
-    ast.NotEq: (ast.Eq, "!= → =="),
+_CMP_SHIFT: dict[type[ast.cmpop], tuple[str, str]] = {
+    ast.Lt: ("<=", "< -> <="),
+    ast.LtE: ("<", "<= -> <"),
+    ast.Gt: (">=", "> -> >="),
+    ast.GtE: (">", ">= -> >"),
+    ast.Eq: ("!=", "== -> !="),
+    ast.NotEq: ("==", "!= -> =="),
 }
 
-_BOOLOP_SWAP: dict[type[ast.boolop], type[ast.boolop]] = {ast.And: ast.Or, ast.Or: ast.And}
+_BOOLOP_SWAP: dict[type[ast.boolop], tuple[str, str]] = {
+    ast.And: ("or", "and -> or"),
+    ast.Or: ("and", "or -> and"),
+}
 
 
 @dataclass(frozen=True)
@@ -47,161 +53,157 @@ class Mutant:
 
 
 @dataclass(frozen=True)
-class _Opportunity:
-    index: int  # position of the node in ast.walk() order
+class _Op:
+    """One mutation opportunity: replace the source span of `node` with `new_text`."""
+
+    node: ast.AST
     technique: str
     description: str
-    lineno: int
-    mutate: Callable[[ast.AST], ast.AST | None]
+    new_text: str
 
 
-def _opportunities_for(node: ast.AST) -> list[_Opportunity]:
-    line = getattr(node, "lineno", 0)
-    out: list[_Opportunity] = []
-    if isinstance(node, ast.BinOp) and type(node.op) in _ARITH_SWAP:
-        swap = _ARITH_SWAP[type(node.op)]
-        out.append(
-            _Opportunity(
-                -1,
-                "arith_swap",
-                f"{type(node.op).__name__} → {swap.__name__}",
-                line,
-                lambda n: (
-                    ast.BinOp(left=n.left, op=swap(), right=n.right) if isinstance(n, ast.BinOp) else None
-                ),
-            )
-        )
-    elif isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_SHIFT:
-        new_op, desc = _CMP_SHIFT[type(node.ops[0])]
-        out.append(
-            _Opportunity(
-                -1,
-                "cmp_boundary",
-                desc,
-                line,
-                lambda n: (
-                    ast.Compare(left=n.left, ops=[new_op()], comparators=n.comparators)
-                    if isinstance(n, ast.Compare)
-                    else None
-                ),
-            )
-        )
-    elif isinstance(node, ast.BoolOp) and type(node.op) in _BOOLOP_SWAP:
-        swap_b = _BOOLOP_SWAP[type(node.op)]
-        out.append(
-            _Opportunity(
-                -1,
-                "boolop_swap",
-                f"{type(node.op).__name__} → {swap_b.__name__}",
-                line,
-                lambda n: ast.BoolOp(op=swap_b(), values=n.values) if isinstance(n, ast.BoolOp) else None,
-            )
-        )
-    elif isinstance(node, ast.Constant):
-        if isinstance(node.value, bool):
-            val = node.value
-            out.append(
-                _Opportunity(
-                    -1, "const_negate", f"{val} → {not val}", line, lambda _n: ast.Constant(value=not val)
-                )
-            )
-        elif isinstance(node.value, int):
-            iv = node.value
-            out.append(
-                _Opportunity(
-                    -1, "const_plus1", f"{iv} → {iv + 1}", line, lambda _n: ast.Constant(value=iv + 1)
-                )
-            )
-            out.append(
-                _Opportunity(
-                    -1, "const_minus1", f"{iv} → {iv - 1}", line, lambda _n: ast.Constant(value=iv - 1)
-                )
-            )
-    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-        out.append(
-            _Opportunity(
-                -1,
-                "drop_not",
-                "remove `not`",
-                line,
-                lambda n: n.operand if isinstance(n, ast.UnaryOp) else None,
-            )
-        )
-    return out
-
-
-def _collect(source: str) -> list[_Opportunity]:
-    tree = ast.parse(source)
-    opportunities: list[_Opportunity] = []
-    for index, node in enumerate(ast.walk(tree)):
-        for opp in _opportunities_for(node):
-            opportunities.append(_Opportunity(index, opp.technique, opp.description, opp.lineno, opp.mutate))
-    return opportunities
-
-
-def _replace_in_parent(tree: ast.AST, target: ast.AST, replacement: ast.AST) -> bool:
-    """Replace `target` wherever it is referenced under `tree`. Returns whether it was found."""
-    for parent in ast.walk(tree):
-        for field, value in ast.iter_fields(parent):
-            if value is target:
-                setattr(parent, field, replacement)
-                return True
-            if isinstance(value, list):
-                for i, item in enumerate(value):
-                    if item is target:
-                        value[i] = replacement
-                        return True
-    return False
-
-
-def _apply(source: str, opp: _Opportunity) -> str | None:
-    # Re-parse and deepcopy so each mutant is independent; locate the node by its ast.walk index
-    # (stable because the tree is identical), then swap it into its parent.
-    tree = copy.deepcopy(ast.parse(source))
-    nodes = list(ast.walk(tree))
-    if opp.index >= len(nodes):
+def _span(source_lines: list[str], node: ast.AST) -> tuple[int, int] | None:
+    """Byte-free character offsets (start, end) of a node's source span, or None if unavailable."""
+    lineno = getattr(node, "lineno", None)
+    col = getattr(node, "col_offset", None)
+    end_lineno = getattr(node, "end_lineno", None)
+    end_col = getattr(node, "end_col_offset", None)
+    if lineno is None or col is None or end_lineno is None or end_col is None:
         return None
-    target = nodes[opp.index]
-    replacement = opp.mutate(target)
-    if replacement is None:
+    start = sum(len(source_lines[i]) for i in range(lineno - 1)) + col
+    end = sum(len(source_lines[i]) for i in range(end_lineno - 1)) + end_col
+    return start, end
+
+
+def _opportunities(tree: ast.AST) -> list[_Op]:
+    ops: list[_Op] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and (swap := _ARITH_SWAP.get(type(node.op))) is not None:
+            ops.append(_Op(node.op, "arith_swap", swap[1], swap[0]))
+        elif isinstance(node, ast.AugAssign) and (swap := _ARITH_SWAP.get(type(node.op))) is not None:
+            ops.append(_Op(node, "augassign_swap", f"{_augop(node)} (augmented)", _aug_text(node, swap[0])))
+        elif (
+            isinstance(node, ast.Compare)
+            and len(node.ops) == 1
+            and (shift := _CMP_SHIFT.get(type(node.ops[0])))
+        ):
+            ops.append(_Op(node, "cmp_boundary", shift[1], _compare_text(node, shift[0])))
+        elif isinstance(node, ast.BoolOp) and (bswap := _BOOLOP_SWAP.get(type(node.op))) is not None:
+            ops.append(_Op(node, "boolop_swap", bswap[1], _boolop_text(node, bswap[0])))
+        elif isinstance(node, ast.Constant):
+            if isinstance(node.value, bool):
+                ops.append(
+                    _Op(node, "const_negate", f"{node.value} -> {not node.value}", str(not node.value))
+                )
+            elif isinstance(node.value, int):
+                value = int(node.value)
+                ops.append(_Op(node, "const_plus1", f"{value} -> {value + 1}", str(value + 1)))
+                ops.append(_Op(node, "const_minus1", f"{value} -> {value - 1}", str(value - 1)))
+        elif isinstance(node, (ast.If, ast.While)):
+            ops.append(_Op(node.test, "negate_cond", f"negate {type(node).__name__.lower()} condition", ""))
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            ops.append(_Op(node, "drop_not", "remove `not`", ""))
+    return ops
+
+
+def _augop(node: ast.AugAssign) -> str:
+    sym: dict[type[ast.operator], str] = {
+        ast.Add: "+=",
+        ast.Sub: "-=",
+        ast.Mult: "*=",
+        ast.FloorDiv: "//=",
+        ast.Div: "/=",
+        ast.Mod: "%=",
+    }
+    swap: dict[type[ast.operator], str] = {
+        ast.Add: "-=",
+        ast.Sub: "+=",
+        ast.Mult: "//=",
+        ast.FloorDiv: "*=",
+        ast.Div: "*=",
+        ast.Mod: "*=",
+    }
+    op_type = type(node.op)
+    return f"{sym.get(op_type, '?')} -> {swap.get(op_type, '?')}"
+
+
+def _aug_text(node: ast.AugAssign, new_op: str) -> str:
+    target = ast.unparse(node.target)
+    value = ast.unparse(node.value)
+    return f"{target} {new_op}= {value}"
+
+
+def _compare_text(node: ast.Compare, new_op: str) -> str:
+    left = ast.unparse(node.left)
+    right = ast.unparse(node.comparators[0])
+    return f"{left} {new_op} {right}"
+
+
+def _boolop_text(node: ast.BoolOp, new_kw: str) -> str:
+    return f" {new_kw} ".join(ast.unparse(v) for v in node.values)
+
+
+def _render(source: str, source_lines: list[str], op: _Op) -> str | None:
+    span = _span(source_lines, op.node)
+    if span is None:
         return None
-    if not _replace_in_parent(tree, target, replacement):
+    start, end = span
+    original = source[start:end]
+    if op.technique == "negate_cond":
+        new_text = f"not ({original})"
+    elif op.technique == "drop_not" and isinstance(op.node, ast.UnaryOp):
+        new_text = ast.unparse(op.node.operand)
+    else:
+        new_text = op.new_text
+    mutated = source[:start] + new_text + source[end:]
+    if mutated == source:
         return None
-    ast.fix_missing_locations(tree)
     try:
-        return ast.unparse(tree)
-    except (AttributeError, ValueError):
-        return None
-
-
-def _normalize(source: str) -> str:
-    try:
-        return ast.unparse(ast.parse(source))
+        ast.parse(mutated)
     except SyntaxError:
-        return source
+        return None
+    return mutated
+
+
+def _round_robin(ops: list[_Op], rng: random.Random) -> list[_Op]:
+    """Order opportunities so techniques alternate, preventing one family from dominating."""
+    by_technique: dict[str, list[_Op]] = defaultdict(list)
+    for op in ops:
+        by_technique[op.technique].append(op)
+    for bucket in by_technique.values():
+        rng.shuffle(bucket)
+    order = sorted(by_technique.keys())
+    rng.shuffle(order)
+    result: list[_Op] = []
+    index = 0
+    while any(by_technique.values()):
+        technique = order[index % len(order)]
+        if by_technique[technique]:
+            result.append(by_technique[technique].pop())
+        index += 1
+    return result
 
 
 def generate_python_mutants(source: str, limit: int, seed: int = 0) -> list[Mutant]:
     """Produce up to `limit` distinct single-point mutants of a Python source string."""
     try:
-        ast.parse(source)
+        tree = ast.parse(source)
     except SyntaxError:
         return []
-    opportunities = _collect(source)
-    random.Random(seed).shuffle(opportunities)
+    # splitlines(keepends=True) so offsets line up with the original source exactly.
+    source_lines = source.splitlines(keepends=True)
+    ops = _round_robin(_opportunities(tree), random.Random(seed))
     mutants: list[Mutant] = []
-    seen: set[str] = {_normalize(source)}
-    for opp in opportunities:
+    seen: set[str] = {source}
+    for op in ops:
         if len(mutants) >= limit:
             break
-        mutated = _apply(source, opp)
-        if mutated is None:
+        mutated = _render(source, source_lines, op)
+        if mutated is None or mutated in seen:
             continue
-        norm = _normalize(mutated)
-        if norm in seen:  # the mutation was a no-op after normalization, or a duplicate
-            continue
-        seen.add(norm)
+        seen.add(mutated)
+        lineno = getattr(op.node, "lineno", 0)
         mutants.append(
-            Mutant(source=mutated, technique=opp.technique, description=opp.description, lineno=opp.lineno)
+            Mutant(source=mutated, technique=op.technique, description=op.description, lineno=lineno)
         )
     return mutants

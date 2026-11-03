@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
@@ -62,10 +63,24 @@ class Runner(Protocol):
         compiling once. Used by the oracle and the fixer."""
         ...
 
+    def run_stream(
+        self, task: Task, solution: Solution
+    ) -> AbstractContextManager[Callable[[bytes], RunOutput]]:
+        """Open one sandbox, compile once, and yield a callable that runs the solution on an input,
+        so inputs can be fed lazily with early-stop. Used as `with runner.run_stream(...) as run:`."""
+        ...
+
     def run_program(
         self, task: Task, program: Program, args: Sequence[str] = (), stdin: bytes | None = None
     ) -> ExecResult:
         """Run a helper program (generator, validator, checker, perturber)."""
+        ...
+
+    def run_program_stream(
+        self, task: Task, program: Program
+    ) -> AbstractContextManager[Callable[..., ExecResult]]:
+        """Open one sandbox holding a helper program and yield a callable `run(args=(), stdin=None)`
+        that runs it repeatedly, so many generations/validations reuse one sandbox."""
         ...
 
     def outputs_match(self, task: Task, input_: bytes, expected: bytes, actual: bytes) -> tuple[bool, str]:

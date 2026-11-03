@@ -121,16 +121,30 @@ class InputFactory:
         return out
 
     def _size_schedule(self, count: int) -> list[int]:
-        # Edge sizes first (min, small), then grow geometrically toward the task's max.
+        # Stress-testing practice: mostly tiny inputs (where bugs show and counterexamples stay
+        # readable), a few medium, and only one or two at the maximum to probe performance.
         max_n = int(self.task.metadata.get("max_n", 1000))
-        base = [1, 1, 2, 3, 5, 10, max(1, max_n // 100), max(1, max_n // 10), max_n, max_n]
-        if count <= len(base):
-            return base[:count]
-        extra = [self.rng.randint(1, max_n) for _ in range(count - len(base))]
-        return base + extra
+        small = [1, 1, 2, 2, 3, 3, 4, 5, 6, 8, 10]
+        medium_cap = max(10, min(100, max_n))
+        schedule: list[int] = []
+        for i in range(count):
+            if i < len(small):
+                schedule.append(min(small[i], max_n))
+            elif i >= count - 2:
+                schedule.append(max_n)  # one or two at the maximum, last
+            else:
+                schedule.append(self.rng.randint(10, medium_cap))
+        return schedule
 
     def _typed_function_inputs(self, count: int) -> list[GeneratedInput]:
-        """Generic generator for function tasks, inferred from the signature and example args."""
+        """Generic generator for function tasks, inferred from the signature and example args.
+
+        These inputs are admissible-for-proof only when a validator exists to confirm they are
+        in-spec: a type-mutated call can wander out of spec (k=0, empty list), where the reference
+        and a mutant may legitimately disagree without the mutant being wrong. Without a validator
+        they are produced but marked inadmissible, so they never make a candidate 'verified wrong'.
+        """
+        admissible = self.task.validator is not None
         examples = [t.input for t in self.task.grader.tests if t.input]
         shapes = [c for c in (self._parse_call(e) for e in examples) if c is not None]
         out: list[GeneratedInput] = []
@@ -139,7 +153,7 @@ class InputFactory:
                 self.rng.choice(shapes) if shapes else {"args": [self.rng.randint(-5, 5)], "kwargs": {}}
             )
             mutated = self._mutate_call(shape)
-            out.append(GeneratedInput(_canon(mutated), admissible=True, origin="typed"))
+            out.append(GeneratedInput(_canon(mutated), admissible=admissible, origin="typed"))
         return out
 
     def _parse_call(self, raw: bytes) -> Call | None:

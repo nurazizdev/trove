@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import random
 import time
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -164,7 +165,8 @@ def run_task(task: Task, config: RunConfig, ctx: EngineContext) -> TaskResult:
             runner=runner,
             config=config,
             budget=budget,
-            rng=random.Random(config.seed + hash(attack.name) % 1000),
+            # crc32, not the per-process-salted builtin hash(), so a run is reproducible from its seed.
+            rng=random.Random(config.seed ^ zlib.crc32(attack.name.value.encode())),
             reference_grade=reference_grade,
             reference_outputs=reference_outputs,
             llm=ctx.llm if attack.name.requires_llm else None,

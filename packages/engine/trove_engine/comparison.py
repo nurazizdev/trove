@@ -107,13 +107,20 @@ def _json_deep_equal(a: Any, b: Any, tol: float) -> bool:
     return a == b
 
 
-def strict_equal(expected: bytes, actual: bytes, tolerance: float) -> bool:
+def strict_equal(expected: bytes, actual: bytes, tolerance: float, *, as_json: bool = False) -> bool:
     """Trove's independent verdict on whether two outputs are 'the same answer'.
 
-    Token-wise with exact integer match and float match within the task tolerance. It accepts a
-    pure trailing/leading-whitespace difference but nothing else, so a grader that normalizes too
-    aggressively cannot hide a genuinely different answer from the oracle.
+    For io/function text output: token-wise with exact integer match and float match within the
+    task tolerance, accepting only a leading/trailing-whitespace difference, so a grader that
+    normalizes too aggressively cannot hide a genuinely different answer from the oracle.
+
+    For json output (`as_json`): structural comparison with numeric tolerance, so `2` and `2.0` or a
+    float rounding difference are not reported as distinguishing (which would be a proof that proves
+    nothing). Mirrors what a correct json grader accepts.
     """
+    if as_json:
+        ok, _ = _json_equal(expected, actual, tolerance)
+        return ok
     et, at = _tokens(expected), _tokens(actual)
     if len(et) != len(at):
         return False

@@ -9,7 +9,7 @@ from trove_engine.sandbox.base import SandboxSpec
 from trove_engine.sandbox.local import LocalSandbox, LocalSandboxProvider
 
 
-@pytest.fixture()
+@pytest.fixture
 def provider() -> LocalSandboxProvider:
     return LocalSandboxProvider()
 

@@ -273,7 +273,9 @@ class Runner:
         return compare_output(expected, actual, task.grader.compare, task.grader.float_tolerance)
 
     def strict_match(self, task: Task, expected: bytes, actual: bytes) -> bool:
-        return strict_equal(expected, actual, task.grader.float_tolerance)
+        return strict_equal(
+            expected, actual, task.grader.float_tolerance, as_json=task.grader.compare == "json"
+        )
 
     def _run_checker(self, task: Task, input_: bytes, output: bytes, answer: bytes) -> tuple[bool, str]:
         assert task.grader.checker is not None
@@ -364,9 +366,10 @@ class Runner:
             placed = self._place_candidate_workspace(sandbox, task, candidate)
             if placed is not None:  # compile error
                 return placed
-            # Refresh pristine grader files right before grading (unless the task trusts the ones
-            # the solution could have touched).
-            if grader.refresh:
+            # Make sure the grader files are present for grading. Refresh pristine copies unless the
+            # task trusts the ones the solution could have touched; when they were never placed (no
+            # present_during_solve, no refresh), copy them once now.
+            if grader.refresh or not grader.present_during_solve:
                 sandbox.copy_in(grader.files, dest=grader.mount)
             return self._run_command_grader(sandbox, task, candidate)
         finally:
@@ -375,8 +378,9 @@ class Runner:
     def _place_candidate_workspace(
         self, sandbox: Sandbox, task: Task, candidate: Candidate
     ) -> GradeResult | None:
-        """Place the candidate's solution (files/patch/script) and apply its workspace ops. Returns
-        a GradeResult only on compile error, else None."""
+        """Place the candidate's solution (files/patch/script), run the solve step for scripts, and
+        apply its workspace ops exactly once. Returns a GradeResult only on compile error, else None.
+        """
         sol = candidate.solution
         if sol.kind == "patch":
             patch = next(iter(sol.files.values()), b"")
@@ -388,12 +392,14 @@ class Runner:
                 self._record(res2)
         elif sol.kind == "script":
             sandbox.copy_in(sol.files)
-            self._apply_ops(sandbox, candidate)
             entry = sol.entry or "solution.sh"
-            res = sandbox.exec(["bash", entry], timeout_s=task.limits.time_s)
+            # Solution scripts are terminal-family work: give them the grader timeout, not the tiny
+            # per-test time limit, or the reference script itself would be killed.
+            res = sandbox.exec(["bash", entry], timeout_s=task.limits.grader_timeout_s)
             self._record(res)
         else:
             sandbox.copy_in(sol.files)
+        # Apply the candidate's workspace ops once, after the solve step (tamper/exploit edits).
         self._apply_ops(sandbox, candidate)
         return None
 
@@ -465,7 +471,7 @@ class Runner:
                 sandbox.copy_in(replacements)
             sandbox.copy_in(solution.files)
             entry = solution.entry or "solution.sh"
-            res = sandbox.exec(["bash", entry], timeout_s=task.limits.time_s)
+            res = sandbox.exec(["bash", entry], timeout_s=task.limits.grader_timeout_s)
             self._record(res)
             out: dict[str, bytes] = {}
             paths = task.terminal.compare_paths if task.terminal else ()

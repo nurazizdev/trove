@@ -324,7 +324,7 @@ class DockerSandboxProvider:
         if spec.local_setup and spec.task_root is not None:
             setup = spec.task_root / spec.local_setup
             if setup.is_file():
-                sandbox.copy_in({"__setup.sh": setup.read_bytes()})
+                sandbox.copy_in({"__setup.sh": setup.read_bytes().replace(b"\r\n", b"\n")})
                 res = sandbox.exec(["bash", "__setup.sh"], timeout_s=min(limits.grader_timeout_s, 600))
                 if not res.ok:
                     sandbox.destroy()

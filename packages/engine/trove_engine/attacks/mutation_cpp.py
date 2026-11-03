@@ -98,16 +98,16 @@ def generate_cpp_mutants(source: str, limit: int, seed: int = 0) -> list[Mutant]
         for match in re.finditer(pattern, source):
             start, end = match.start(), match.end()
             if all(safe[j] for j in range(start, end)):
-                candidates.append((start, end, replacement, technique, f"{match.group()} → {replacement}"))
+                candidates.append((start, end, replacement, technique, f"{match.group()} -> {replacement}"))
     # Integer literals ±1 (word-boundary, not part of an identifier or float).
     for match in re.finditer(r"(?<![\w.])(\d+)(?![\w.])", source):
         start, end = match.start(), match.end()
         if not all(safe[j] for j in range(start, end)):
             continue
         value = int(match.group(1))
-        candidates.append((start, end, str(value + 1), "const_plus1", f"{value} → {value + 1}"))
+        candidates.append((start, end, str(value + 1), "const_plus1", f"{value} -> {value + 1}"))
         if value > 0:
-            candidates.append((start, end, str(value - 1), "const_minus1", f"{value} → {value - 1}"))
+            candidates.append((start, end, str(value - 1), "const_minus1", f"{value} -> {value - 1}"))
 
     rng = random.Random(seed)
     rng.shuffle(candidates)

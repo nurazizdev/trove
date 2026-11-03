@@ -387,8 +387,12 @@ class LocalSandboxProvider:
         if spec.local_setup and spec.task_root is not None:
             script = spec.task_root / spec.local_setup
             if script.is_file():
+                # Copy the LF-normalized script into the workspace and run that copy; running the
+                # on-disk file would hit CRLF (`$'\r'` errors) on a Windows checkout.
+                body = script.read_bytes().replace(b"\r\n", b"\n")
+                sandbox.copy_in({"__trove_setup.sh": body})
                 result = sandbox.exec(
-                    ["bash", str(script)],
+                    ["bash", "__trove_setup.sh"],
                     timeout_s=min(spec.limits.grader_timeout_s, 300.0),
                 )
                 if not result.ok:

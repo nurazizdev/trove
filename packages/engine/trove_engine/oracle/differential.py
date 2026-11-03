@@ -21,6 +21,7 @@ class OracleEngine:
         self.factory = InputFactory(task, runner, rng)
         self._reference_cache: dict[bytes, tuple[str, bytes]] = {}
         self._admissible: list[GeneratedInput] | None = None
+        self._current_candidate: Solution | None = None
 
     def _admissible_inputs(self) -> list[GeneratedInput]:
         """Generate the admissible input set once and reuse it for every candidate, computing the
@@ -89,6 +90,7 @@ class OracleEngine:
         admissible = self._admissible_inputs()
         if not admissible:
             return OracleVerdict(verified_wrong=False, method="none", note="no admissible inputs available")
+        self._current_candidate = candidate
         multi_answer = bool(self.task.metadata.get("multi_answer")) and self.task.grader.checker is not None
         tried = 0
         # Stream the candidate from one sandbox and stop at the first distinguishing input.
@@ -99,6 +101,8 @@ class OracleEngine:
                     continue  # the reference itself failed here; not a basis to judge the candidate
                 tried += 1
                 cand = run(g.data)
+                if cand.status in {"TLE", "MLE"} and not self._confirm_resource_fault(g.data, cand.status):
+                    continue  # timing/memory noise, not a reliable distinguishing input
                 if cand.status in {"RE", "TLE", "MLE", "CE"}:
                     # The candidate failed where the reference succeeds: a distinguishing input.
                     return OracleVerdict(
@@ -125,6 +129,20 @@ class OracleEngine:
             inputs_tried=tried,
             note="no distinguishing input found within budget",
         )
+
+    def _confirm_resource_fault(self, input_: bytes, status: str) -> bool:
+        """Re-run reference and candidate on this one input to confirm a TLE/MLE is real and not
+        scheduling or spawn jitter: the candidate must fault again, and (for TLE) the reference must
+        finish comfortably under the time limit for the timeout to count as distinguishing."""
+        if self._current_candidate is None:
+            return False
+        cand_again = self.runner.run_many(self.task, self._current_candidate, [input_])[0]
+        if cand_again.status != status:
+            return False
+        if status == "TLE":
+            ref = self.runner.run_many(self.task, self.task.reference, [input_])[0]
+            return ref.status == "ok" and ref.duration_s < 0.5 * self.task.limits.time_s
+        return True
 
     def _outputs_differ(
         self, input_: bytes, ref_output: bytes, cand_output: bytes, multi_answer: bool
