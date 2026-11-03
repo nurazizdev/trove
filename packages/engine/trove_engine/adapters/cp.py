@@ -146,7 +146,7 @@ class CompetitiveProgrammingAdapter:
         reference = Solution(kind="files", language=lang, files={entry: content}, entry=entry)
 
         files_for_hash = {entry: content, **{f"tests/{t.id}.in": t.input for t in tests}}
-        task = Task(
+        return Task(
             id=root.name,
             family="io",
             language=lang,
@@ -160,7 +160,6 @@ class CompetitiveProgrammingAdapter:
             source_format="cp",
             metadata={"name": root.name},
         )
-        return task
 
 
 def load_record(record: dict[str, Any], *, task_id: str, language: str = "python") -> Task:

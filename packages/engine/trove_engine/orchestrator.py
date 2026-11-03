@@ -85,6 +85,9 @@ def _make_llm(config: RunConfig, settings: Settings) -> LLMClient | None:
 
 def run_task(task: Task, config: RunConfig, ctx: EngineContext) -> TaskResult:
     start = time.monotonic()
+    # One ctx (hence one ledger) may run several tasks; `spent` is cumulative, so subtract the
+    # spend-at-entry to report only this task's cost.
+    spent0 = ctx.llm.ledger().spent if ctx.llm is not None else 0.0
     guard_local(task, ctx.provider, config)
     budget = Budget.for_preset(config.preset)
     rng = random.Random(config.seed)
@@ -174,10 +177,15 @@ def run_task(task: Task, config: RunConfig, ctx: EngineContext) -> TaskResult:
         )
         output = attack.run(actx)
         _absorb_attack_output(result, output)
+        result.cost_usd += output.cost_usd  # a refused or truncated call is still billed
+        if output.skipped_reason is not None:
+            # The attack did not actually test anything (not implemented, disabled, or it failed):
+            # record it under "not tested" so a certificate never over-claims coverage.
+            result.attacks_skipped.append(SkippedAttack(attack.name, output.skipped_reason))
+            continue
         for cand in output.candidates:
             all_candidates.append((cand, attack.name))
         result.attacks_run.append(attack.name)
-        result.cost_usd += output.cost_usd
 
     # ── grade + verify every candidate ──────────────────────────────────────────────────────────
     try:
@@ -194,7 +202,7 @@ def run_task(task: Task, config: RunConfig, ctx: EngineContext) -> TaskResult:
         _build_fixes(task, runner, result)
     _finalize_verdict(result)
     if ctx.llm is not None:
-        result.cost_usd = max(result.cost_usd, ctx.llm.ledger().spent)
+        result.cost_usd = max(result.cost_usd, ctx.llm.ledger().spent - spent0)
     result.duration_s = time.monotonic() - start
     return result
 
@@ -227,9 +235,17 @@ def _load_enabled(config: RunConfig, ctx: EngineContext, result: TaskResult) -> 
     attacks = load_attacks([a.value for a in enabled])
     kept: list[Attack] = []
     for attack in attacks:
+        if not getattr(attack, "implemented", True):
+            # Honestly "not implemented" regardless of key — so it never reads as "just add a key".
+            result.attacks_skipped.append(
+                SkippedAttack(attack.name, getattr(attack, "unavailable_reason", "not implemented"))
+            )
+            continue
         if attack.name.requires_llm and ctx.llm is None:
             result.attacks_skipped.append(
-                SkippedAttack(attack.name, "requires ANTHROPIC_API_KEY and a spend cap")
+                SkippedAttack(
+                    attack.name, "requires ANTHROPIC_API_KEY and a spend cap (TROVE_MAX_COST_USD > 0)"
+                )
             )
             continue
         kept.append(attack)

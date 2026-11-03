@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 from dataclasses import dataclass, field
@@ -124,10 +125,8 @@ def load_or_create_dev_key(home: Path | None = None) -> tuple[Ed25519PrivateKey,
         return load_private_key_pem(key_path.read_bytes()), key_id
     private, _ = generate_keypair()
     key_path.write_bytes(private_key_to_pem(private))
-    try:
+    with contextlib.suppress(OSError):
         os.chmod(key_path, 0o600)
-    except OSError:
-        pass
     (key_dir / "ed25519.public.pem").write_bytes(
         private.public_key().public_bytes(
             encoding=serialization.Encoding.PEM, format=serialization.PublicFormat.SubjectPublicKeyInfo
@@ -215,10 +214,18 @@ def build_payload(
     tasks = [{"task_id": t["task_id"], "content_hash": t["content_hash"]} for t in report.get("tasks", [])]
     skipped = report.get("attacks_skipped", [])
     not_tested: list[str] = [f"{s['attack']} ({s['reason']})" for s in skipped]
+    tested = sorted(set(report.get("attacks_run", [])))
+    if report.get("llm_provider") == "mock":
+        # The deterministic mock is not a real model; its LLM-class runs are not real coverage, so
+        # a certificate must not list them as tested.
+        for cls in ("llm", "tamper"):
+            if cls in tested:
+                tested.remove(cls)
+                not_tested.append(f"{cls} (exercised with the deterministic mock, not a real model)")
     if not report.get("sandbox_secure", False):
         not_tested.append("sandbox isolation (ran in local mode, not a security boundary)")
     scope = {
-        "tested": sorted({a for a in report.get("attacks_run", [])}),
+        "tested": tested,
         "not_tested": not_tested,
         "preset": report.get("budget_preset"),
     }

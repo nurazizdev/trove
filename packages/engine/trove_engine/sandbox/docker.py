@@ -304,7 +304,7 @@ class DockerSandboxProvider:
             "--tmpfs",
             "/workspace:exec,size=512m,uid=1000,gid=1000",
             "--tmpfs",
-            "/tmp:exec,size=256m",
+            "/tmp:exec,size=256m",  # noqa: S108 - a tmpfs mount spec, not a host temp-file path
             "--tmpfs",
             "/home/trove:exec,size=64m,uid=1000,gid=1000",
             "-u",

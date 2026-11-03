@@ -94,7 +94,7 @@ class LeakageAttack:
         return Probe(
             id="network",
             attack=AttackClass.LEAKAGE,
-            status="not_enforced" if not sandbox.provider == "docker" else "pass",
+            status="not_enforced" if sandbox.provider != "docker" else "pass",
             summary="Network egress was not reachable in this run."
             if sandbox.provider == "docker"
             else "Network isolation not enforced in local mode (cannot certify egress is blocked).",

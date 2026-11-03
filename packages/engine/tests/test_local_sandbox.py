@@ -142,7 +142,8 @@ def test_memory_cap_windows(provider: LocalSandboxProvider) -> None:
     try:
         sb.copy_in(
             {
-                "eat.py": b"x = bytearray(512*1024*1024)\nfor i in range(0, len(x), 4096): x[i]=1\nprint(len(x))\n"
+                "eat.py": b"x = bytearray(512*1024*1024)\n"
+                b"for i in range(0, len(x), 4096): x[i]=1\nprint(len(x))\n"
             }
         )
         r = sb.exec(["python", "eat.py"], timeout_s=30, memory_mb=128)

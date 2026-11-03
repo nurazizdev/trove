@@ -39,7 +39,8 @@ _mod = importlib.import_module({module!r})
 _fn = getattr(_mod, {name!r})
 try:
     _result = _fn(*_call.get("args", []), **_call.get("kwargs", {{}}))
-    sys.stdout.write(json.dumps(_result, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str))
+    _out = json.dumps(_result, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    sys.stdout.write(_out)
 except Exception as exc:  # noqa: BLE001
     sys.stdout.write(json.dumps({{"__error__": type(exc).__name__}}, sort_keys=True, separators=(",", ":")))
 """

@@ -149,6 +149,9 @@ class AttackOutput:
     probes: list[Probe] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     cost_usd: float = 0.0
+    # Set when the attack did not actually test anything (not implemented, disabled at this preset,
+    # or it failed). The orchestrator then records it under "not tested" instead of "tested".
+    skipped_reason: str | None = None
 
 
 @runtime_checkable
@@ -227,7 +230,8 @@ def load(group: str, name: str) -> Any:
     specs = available(group)
     if name not in specs:
         raise KeyError(
-            f"unknown {group.rsplit('.', maxsplit=1)[-1][:-1]} plugin: {name!r} (known: {', '.join(sorted(specs))})"
+            f"unknown {group.rsplit('.', maxsplit=1)[-1][:-1]} plugin: {name!r} "
+            f"(known: {', '.join(sorted(specs))})"
         )
     factory = _load_object(specs[name])
     return factory()

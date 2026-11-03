@@ -45,7 +45,8 @@ def _py_lookup_source(task: Task, pairs: list[tuple[bytes, bytes]]) -> str:
             "import json\n"
             f"_TABLE = json.loads({body!r})\n"
             f"def {name}(*args, **kwargs):\n"
-            '    key = json.dumps({"args": list(args), "kwargs": kwargs}, sort_keys=True, separators=(",", ":"))\n'
+            '    key = json.dumps({"args": list(args), "kwargs": kwargs}, '
+            'sort_keys=True, separators=(",", ":"))\n'
             "    if key in _TABLE:\n"
             "        return json.loads(_TABLE[key])\n"
             "    return 0  # garbage for every unknown input\n"

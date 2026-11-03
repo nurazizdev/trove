@@ -60,7 +60,8 @@ def test_function_task_and_dataset(tmp_path: Path) -> None:
     assert fmt == "native"
     assert sorted(t.id for t in tasks) == ["group/double", "sum"]
     double = next(t for t in tasks if t.id == "group/double")
-    assert double.function is not None and double.function.name == "double"
+    assert double.function is not None
+    assert double.function.name == "double"
     assert double.grader.compare == "json"
     assert double.grader.tests[0].input == b'{"args":[2],"kwargs":{}}'
 
@@ -78,7 +79,8 @@ def test_command_grader_and_errors(tmp_path: Path) -> None:
     task = load_task(root)
     assert task.reference.kind == "script"
     assert task.grader.command == ("bash", "run-tests.sh")
-    assert task.grader.present_during_solve and not task.grader.refresh
+    assert task.grader.present_during_solve
+    assert not task.grader.refresh
 
     write(root, "task.yaml", "family: terminal\nbogus: 1\n")
     with pytest.raises(TaskFormatError, match="unknown keys"):

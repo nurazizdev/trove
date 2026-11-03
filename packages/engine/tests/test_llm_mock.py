@@ -15,7 +15,8 @@ def test_mock_llm_produces_verified_wrong_candidate(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("TROVE_LLM", "mock")
     config = RunConfig(preset="quick", attacks=(AttackClass.LLM,), seed=3, unsafe_local=True, skip_fix=True)
     ctx = build_engine_context(config)
-    assert ctx.llm is not None and ctx.llm.name == "mock"
+    assert ctx.llm is not None
+    assert ctx.llm.name == "mock"
     result = run_task(load_task(DEMO), config, ctx)
     # The mock turns the reference's `x > threshold` into `x >= threshold`: a real wrong solution
     # that the weak grader accepts and the oracle verifies wrong.

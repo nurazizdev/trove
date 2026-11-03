@@ -300,7 +300,7 @@ def build_report(
     label: str | None = None,
 ) -> dict[str, Any]:
     task_reports = [build_task_report(r) for r in results]
-    report = {
+    return {
         "schema_version": REPORT_SCHEMA_VERSION,
         "engine_version": ENGINE_VERSION,
         "attack_suite_version": ATTACK_SUITE_VERSION,
@@ -324,7 +324,6 @@ def build_report(
         "tasks": task_reports,
         "summary": _summary(results, task_reports),
     }
-    return report
 
 
 def _environment() -> dict[str, Any]:

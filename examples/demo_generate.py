@@ -14,6 +14,7 @@ Re-run after adding ANTHROPIC_API_KEY (and a cost cap) to include LLM candidates
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -27,7 +28,7 @@ sys.path.insert(0, str(REPO / "packages" / "engine"))
 from trove_engine.adapters.native import load_task  # noqa: E402
 from trove_engine.fixer.augment import emit_native_patch  # noqa: E402
 from trove_engine.model import AttackClass, RunConfig  # noqa: E402
-from trove_engine.orchestrator import build_engine_context, run_task  # noqa: E402
+from trove_engine.orchestrator import EngineContext, build_engine_context, run_task  # noqa: E402
 from trove_engine.report import render_markdown  # noqa: E402
 from trove_engine.report.build import build_report  # noqa: E402
 from trove_engine.report.html import render_html  # noqa: E402
@@ -36,13 +37,10 @@ from trove_engine.scoring import kill_rate  # noqa: E402
 DEMO = REPO / "examples" / "demo" / "count-greater"
 OUT_DATA = REPO / "apps" / "web" / "lib" / "demo"
 OUT_PUBLIC = REPO / "apps" / "web" / "public" / "sample"
-KEYLESS = (
-    AttackClass.MUTATION,
-    AttackClass.HARDCODE,
-    AttackClass.LEAKAGE,
-    AttackClass.RELIABILITY,
-    AttackClass.CHECKER,
-)
+# Pass every attack class: the orchestrator runs the keyless ones and records the two key-activated
+# ones under the certificate's explicit "not tested" scope — LLM as "requires a key", TAMPER as
+# "not implemented" — so the committed demo cert never leaves them unaccounted for.
+ALL_ATTACKS = tuple(AttackClass)
 
 
 def _report_from(result, preset: str, ctx) -> dict:
@@ -65,14 +63,14 @@ def _report_from(result, preset: str, ctx) -> dict:
     )
 
 
-def _measure_after_fix(config: RunConfig):
+def _measure_after_fix(config: RunConfig, ctx: EngineContext):
     """Apply the real fix to a temp copy and re-run; return (after-fix kill rate, verdict, fixed
-    report dict). The fixed report is what the demo certificate attests (a SOLID result)."""
+    report dict). The fixed report is what the demo certificate attests (a SOLID result). Reuses the
+    caller's engine context so all runs share one spend ledger (one cost cap for the whole demo)."""
     with tempfile.TemporaryDirectory(prefix="trove-demo-") as tmp:
         work = Path(tmp) / DEMO.name
         shutil.copytree(DEMO, work)
         task = load_task(work)
-        ctx = build_engine_context(config)
         result = run_task(task, config, ctx)
         if not result.fix_set:
             rate = kill_rate([r for r in result.results if r.candidate.id != "R"])
@@ -168,15 +166,17 @@ def _write_demo_certificate(fixed_report: dict) -> None:
 
 
 def main() -> int:
+    # Never let a forced mock (TROVE_LLM=mock) leak mock candidates into committed demo data.
+    os.environ.pop("TROVE_LLM", None)
     preset = "standard"
-    config = RunConfig(preset=preset, attacks=KEYLESS, seed=7, unsafe_local=True)
+    config = RunConfig(preset=preset, attacks=ALL_ATTACKS, seed=7, unsafe_local=True)
     print(f"[demo] running the engine on {DEMO.relative_to(REPO)} ...")
     ctx = build_engine_context(config)
     result = run_task(load_task(DEMO), config, ctx)
     report = _report_from(result, preset, ctx)
 
     print("[demo] measuring the real after-fix kill rate ...")
-    after_rate, after_verdict, fixed_report = _measure_after_fix(config)
+    after_rate, after_verdict, fixed_report = _measure_after_fix(config, ctx)
 
     OUT_DATA.mkdir(parents=True, exist_ok=True)
     OUT_PUBLIC.mkdir(parents=True, exist_ok=True)

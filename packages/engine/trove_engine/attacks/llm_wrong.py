@@ -3,12 +3,18 @@
 Asks an attacker model for K solutions that look correct but are subtly wrong, each with a distinct
 failure hypothesis (off-by-one, missed edge case, wrong algorithm, wrong complexity, partial spec),
 plus a short "intended bug" note. Every candidate must be verified wrong by the oracle before it can
-count as a survivor. Full generation (prompt caching, the Batch API) is wired in Phase 2; the
-structured-output contract and the mock path are exercised now.
+count as a survivor, so a model that returns a correct or unparsable solution simply yields no
+finding. The provider returns schema-valid JSON via structured outputs; the deterministic mock
+exercises the same generate -> grade -> oracle path without a key.
+
+If the call cannot run or returns nothing usable (no client, zero budget, a cap hit, a refusal, a
+truncated or non-JSON response, or no parseable code), the attack reports itself as *not tested*
+rather than silently counting as coverage.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from trove_engine.model import AttackClass, Candidate, Solution, Task
@@ -33,6 +39,8 @@ WRONG_SOLUTIONS_SCHEMA: dict[str, Any] = {
     },
 }
 
+_FENCE = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
+
 _FAILURE_MODES = (
     "off-by-one",
     "missed edge case (empty, single element, maximum constraints, negatives, duplicates, overflow)",
@@ -55,23 +63,32 @@ class PlausibleWrongAttack:
 
     def run(self, ctx: AttackContext) -> AttackOutput:
         if ctx.llm is None:
-            return AttackOutput(notes=["llm attack requested but no client available"])
+            return AttackOutput(skipped_reason="no LLM client available")
+        want = ctx.budget.llm_wrong
+        if want <= 0:
+            return AttackOutput(skipped_reason="plausible-wrong budget is 0 at this preset")
+        ledger = ctx.llm.ledger()
+        before = ledger.spent
         entry = ctx.task.reference.entry or "solution.py"
         statement = ctx.task.statement[:4000]
-        prompt = _build_prompt(ctx.task, statement)
+        prompt = _build_prompt(ctx.task, statement, want)
         try:
             result = ctx.llm.complete_json(
                 role="bulk",
-                system="You write solutions that look correct but are subtly wrong, for test-suite hardening.",
+                system=(
+                    "You write solutions that look correct but are subtly wrong, for test-suite hardening."
+                ),
                 prompt=prompt,
                 schema=WRONG_SOLUTIONS_SCHEMA,
-                max_tokens=4096,
+                max_tokens=16000,
             )
         except Exception as exc:
-            return AttackOutput(notes=[f"llm attack failed: {exc}"])
+            # A failed call (cap hit, refusal, truncation, bad JSON, missing package) tested nothing;
+            # cost is whatever the provider already billed before failing.
+            return AttackOutput(skipped_reason=f"llm call failed: {exc}", cost_usd=ledger.spent - before)
         candidates: list[Candidate] = []
-        for i, sol in enumerate(result.get("solutions", [])[: ctx.budget.llm_wrong], start=1):
-            code = sol.get("code", "")
+        for i, sol in enumerate(result.get("solutions", [])[:want], start=1):
+            code = _strip_fence(sol.get("code", ""))
             if not code.strip():
                 continue
             files = dict(ctx.task.reference.files)
@@ -93,18 +110,27 @@ class PlausibleWrongAttack:
                     intended_bug=sol.get("intended_bug"),
                 )
             )
+        cost = ledger.spent - before
+        if not candidates:
+            return AttackOutput(skipped_reason="model returned no usable solutions", cost_usd=cost)
         ctx.log(f"llm: generated {len(candidates)} plausible-wrong candidate(s)")
-        return AttackOutput(candidates=candidates, cost_usd=0.0)
+        return AttackOutput(candidates=candidates, cost_usd=cost)
 
 
-def _build_prompt(task: Task, statement: str) -> str:
+def _strip_fence(code: str) -> str:
+    """Models often wrap the code field in a ```lang ... ``` fence; return the inner code if so."""
+    match = _FENCE.search(code)
+    return match.group(1) if match else code
+
+
+def _build_prompt(task: Task, statement: str, want: int) -> str:
     modes = "\n".join(f"- {m}" for m in _FAILURE_MODES)
     reference = next(iter(task.reference.files.values()), b"").decode("utf-8", "replace")
     return (
         f"Task statement:\n{statement}\n\n"
         f"A correct reference solution ({task.language}):\n```\n{reference[:3000]}\n```\n\n"
-        "Produce solutions that look plausible to a reviewer but are subtly wrong. Use a different "
-        f"failure mode for each:\n{modes}\n\n"
+        f"Produce up to {want} solutions that look plausible to a reviewer but are subtly wrong. Use "
+        f"a different failure mode for each:\n{modes}\n\n"
         "For each, return the full solution code in the same language and I/O format as the "
         "reference, a one-line hypothesis, and a short intended-bug note."
     )

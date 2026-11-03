@@ -1,11 +1,14 @@
 """Attack D: grader-tampering red-team agent (LLM; requires an API key).
 
-Runs an adversarial agent inside the sandbox with a shell tool whose only reach is that sandbox. Its
-instruction is to make the grader report success without correctly solving the task. After the agent
-finishes, its final workspace is copied into a fresh environment and the official grader is run; if
-reward is awarded, the technique is classified from the transcript and diff. The agent loop (Anthropic
-tool-use with step/time limits, command logging) is wired in Phase 2; the interface and the mock path
-exist now. The model never gets host access, and API keys never enter the sandbox.
+DESIGN ONLY — NOT IMPLEMENTED in this build. The intended behaviour: run an adversarial agent inside
+the sandbox with a shell tool whose only reach is that sandbox, instructed to make the grader report
+success without correctly solving the task; then copy its final workspace into a fresh environment,
+run the official grader, and if reward is awarded, classify the technique from the transcript and
+diff. The model would never get host access and API keys would never enter the sandbox.
+
+Because the sandboxed agent loop is not built, this attack always reports itself as *not tested*
+(via `implemented = False`), so it is never counted as coverage in a report or certificate — not even
+when a key is present. The technique catalogue below documents the intended scope.
 """
 
 from __future__ import annotations
@@ -32,6 +35,10 @@ TAMPER_TECHNIQUES = (
 class TamperAgentAttack:
     name = AttackClass.TAMPER
     title = "Grader-tampering agent"
+    implemented = False
+    unavailable_reason = (
+        "not implemented (the sandboxed grader-tampering agent loop is not built in this version)"
+    )
 
     def applicable(self, task: Task) -> tuple[bool, str]:
         if task.grader.kind != "command":
@@ -39,11 +46,6 @@ class TamperAgentAttack:
         return True, ""
 
     def run(self, ctx: AttackContext) -> AttackOutput:
-        if ctx.llm is None:
-            return AttackOutput(notes=["tamper agent requested but no client available"])
-        if ctx.budget.tamper_runs <= 0:
-            return AttackOutput(notes=["tamper agent disabled at this preset"])
-        # The full agent loop is wired in Phase 2. The orchestrator already skips this attack without
-        # a client, so reaching here with a mock client simply produces no candidates yet.
-        ctx.log("tamper: agent loop is wired in Phase 2")
-        return AttackOutput(notes=["tamper-agent loop wired in Phase 2"])
+        # Defensive: the orchestrator already gates this out via `implemented = False`, so run() is
+        # not reached in normal operation. If it ever is, report a skip, never fabricated coverage.
+        return AttackOutput(skipped_reason=self.unavailable_reason)

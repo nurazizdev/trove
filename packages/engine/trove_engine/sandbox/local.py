@@ -11,6 +11,7 @@ Process-tree kill and memory cap:
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -254,14 +255,10 @@ def _posix_limits(memory_mb: int, pids: int):  # pragma: no cover - POSIX only
         os.setsid()
         bytes_cap = memory_mb * 1024 * 1024
         for res in (resource.RLIMIT_AS, resource.RLIMIT_DATA):
-            try:
+            with contextlib.suppress(ValueError, OSError):
                 resource.setrlimit(res, (bytes_cap, bytes_cap))
-            except (ValueError, OSError):
-                pass
-        try:
+        with contextlib.suppress(ValueError, OSError):
             resource.setrlimit(resource.RLIMIT_NPROC, (pids, pids))
-        except (ValueError, OSError):
-            pass
 
     return apply
 
@@ -298,10 +295,8 @@ def _kill_tree(proc: subprocess.Popen[bytes], job: JobObject | None) -> None:
             check=False,
         )
     else:
-        try:
+        with contextlib.suppress(ProcessLookupError):
             os.killpg(os.getpgid(proc.pid), 9)
-        except ProcessLookupError:
-            pass
     try:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:

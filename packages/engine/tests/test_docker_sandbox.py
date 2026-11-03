@@ -71,7 +71,8 @@ def test_fork_bomb_contained(sandbox: Sandbox) -> None:
     # A fork bomb must be contained by the pids limit; the sandbox stays usable afterwards.
     sandbox.copy_in(
         {
-            "fork.py": b"import os\nwhile True:\n    try:\n        os.fork()\n    except OSError:\n        break\n"
+            "fork.py": b"import os\nwhile True:\n    try:\n        os.fork()\n"
+            b"    except OSError:\n        break\n"
         }
     )
     sandbox.exec(["python", "fork.py"], timeout_s=6)

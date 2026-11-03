@@ -45,7 +45,8 @@ def test_apply_raises_kill_rate_to_100(tmp_path: Path) -> None:
     shutil.copytree(DEMO, work)
     _, result = _run(work)
     before = kill_rate([r for r in result.results if r.candidate.id != "R"])
-    assert before is not None and before < 1.0
+    assert before is not None
+    assert before < 1.0
     patch = emit_native_patch(load_task(work), result.augmentations, result.fix_set)
     assert patch, "expected a non-empty native patch"
     for rel, content in patch.items():
