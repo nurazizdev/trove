@@ -48,10 +48,10 @@ const ATTACKS = [
     eg: "Catches: a lookup table over the sample cases that passes the whole suite.",
   },
   {
-    tag: "D · grader tampering",
+    tag: "D · grader tampering · planned",
     name: "Grader tampering",
-    body: "A red-team agent inside the sandbox tries to make the grader report success without solving the task.",
-    eg: "Catches: an added conftest.py that marks every test as passed.",
+    body: "Planned, not yet implemented: a red-team agent inside the sandbox that tries to make the grader report success without solving the task. Trove reports D as not tested until it ships.",
+    eg: "Will catch: an added conftest.py that marks every test as passed.",
   },
   {
     tag: "E · leakage",
@@ -76,7 +76,7 @@ const WHO = [
 const FAQ = [
   {
     q: "Isn’t this just mutation testing?",
-    a: "Mutation testing is one of six attack classes. Trove also writes plausible-wrong solutions, hard-coders, leakage probes, reliability checks and a grader-tampering agent, and — unlike mutation testing — it proves each finding wrong with a distinguishing input and writes the test that closes it.",
+    a: "Mutation testing is one of several attack classes. Trove also writes plausible-wrong solutions, hard-coders, leakage probes and reliability checks (a grader-tampering agent is planned), and — unlike mutation testing — it proves each finding wrong with a distinguishing input and writes the test that closes it.",
   },
   {
     q: "Do you see our tasks?",
@@ -132,8 +132,8 @@ function Hero() {
           <h1>Find the reward hacks before your model does.</h1>
           <p className="sub">{hero && BRAND.oneLiner}</p>
           <p className="sub" style={{ maxWidth: "46ch", marginTop: "-14px" }}>
-            Trove attacks every task with mutants, subtly wrong solutions and a red-team agent. It shows you
-            exactly what your grader lets through, then writes the tests that close the gap.
+            Trove attacks every task with mutants, subtly wrong solutions, hard-coders and leakage probes. It
+            shows you exactly what your grader lets through, then writes the tests that close the gap.
           </p>
           <div className="hero-ctas">
             <Link href="/#design-partners" className="btn btn-primary">
@@ -189,7 +189,7 @@ function HowItWorks() {
     },
     {
       t: "Attack",
-      p: "Trove runs the full matrix: hundreds of mutants, plausible-but-wrong solutions, hard-coders, leakage probes and a red-team agent. Sandboxed and offline.",
+      p: "Trove runs the full matrix: hundreds of mutants, plausible-but-wrong solutions, hard-coders and leakage probes (with a grader-tampering agent planned). Sandboxed and offline.",
     },
     {
       t: "Prove",

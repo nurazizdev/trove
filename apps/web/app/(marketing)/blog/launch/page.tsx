@@ -22,9 +22,9 @@ export default function LaunchPost() {
         <p>
           The fix is a discipline competitive programming has used for decades: a problem does not go live until
           its tests reject every known wrong solution. Trove brings that discipline into the authoring loop —
-          attacking each grader with mutants, plausible-wrong solutions, hard-coders, leakage probes and a
-          red-team agent, proving every finding with a distinguishing input, and writing the tests that close the
-          gap.
+          attacking each grader with mutants, plausible-wrong solutions, hard-coders and leakage probes (with a
+          grader-tampering agent planned), proving every finding with a distinguishing input, and writing the
+          tests that close the gap.
         </p>
         <p>The full post, with measured numbers from our audit, will be published after responsible disclosure.</p>
       </div>

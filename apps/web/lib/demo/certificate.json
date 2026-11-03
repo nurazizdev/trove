@@ -33,12 +33,14 @@
         "reliability"
       ],
       "not_tested": [
+        "llm (requires ANTHROPIC_API_KEY and a spend cap (TROVE_MAX_COST_USD > 0))",
+        "tamper (not implemented (the sandboxed grader-tampering agent loop is not built in this version))",
         "sandbox isolation (ran in local mode, not a security boundary)"
       ],
       "preset": "standard"
     }
   },
-  "signature": "wugrupreAdzRFHzBhGhX42Op_h1QcAR1k_i4TxZMpZyfdvk4xMOO4IbsuXllJJk3o9xDu3UFzaAfNwnpR-DdDQ",
+  "signature": "3Xg7z5hDwsSvI3EEySn1uxXIlxcGswkE0AqqNBSKwYuLFZXgL8WeWPtNGdaVF3GOd2kUNNpY26Q1t8IGrbShDw",
   "public_key": {
     "kty": "OKP",
     "crv": "Ed25519",

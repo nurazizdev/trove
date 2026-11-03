@@ -26,8 +26,10 @@ trove check ./my-task
       </p>
       <h2>Add an attacker model (optional)</h2>
       <p>
-        Set <code>ANTHROPIC_API_KEY</code> and a spend cap (<code>TROVE_MAX_COST_USD</code>) to enable the
-        plausible-wrong and grader-tampering attacks. Without a key, those are skipped and the report says so.
+        Set <code>ANTHROPIC_API_KEY</code> and a spend cap (<code>TROVE_MAX_COST_USD&nbsp;&gt;&nbsp;0</code>), and
+        install the optional extra (<code>--extra anthropic</code>), to enable the plausible-wrong attack (B).
+        Without them it is skipped and the report says so. The grader-tampering agent (D) is planned and not yet
+        implemented — it is always reported as not tested.
       </p>
     </>
   );

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-03T14:13:36.313976+00:00",
+  "generatedAt": "2026-11-03T15:19:49.977202+00:00",
   "engineVersion": "0.1.0",
   "sandbox": "local",
   "taskName": "Count greater than first",
@@ -192,5 +192,14 @@
     "mutation",
     "reliability"
   ],
-  "attacksSkipped": []
+  "attacksSkipped": [
+    {
+      "attack": "llm",
+      "reason": "requires ANTHROPIC_API_KEY and a spend cap (TROVE_MAX_COST_USD > 0)"
+    },
+    {
+      "attack": "tamper",
+      "reason": "not implemented (the sandboxed grader-tampering agent loop is not built in this version)"
+    }
+  ]
 }

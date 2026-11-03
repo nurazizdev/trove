@@ -5,6 +5,7 @@ Engine 0.1.0 · attack suite 2026.11.0 · sandbox `local` (not a security bounda
 - Tasks audited: **1**
 - With Critical/High findings: **1** (100%)
 - Median kill rate: **75%**
+- Attacks skipped: llm (requires ANTHROPIC_API_KEY and a spend cap (TROVE_MAX_COST_USD > 0)), tamper (not implemented (the sandboxed grader-tampering agent loop is not built in this version))
 
 ## Count greater than first — HACKABLE
 
