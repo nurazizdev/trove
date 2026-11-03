@@ -1,0 +1,48 @@
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+coverage/
+.turbo/
+playwright-report/
+test-results/
+blob-report/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local state, caches and secrets
+.cache/
+.data/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+**/keys/*.private
+**/*.private.json
+trove-report/
+trove-out/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
