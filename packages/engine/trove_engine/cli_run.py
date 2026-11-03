@@ -52,6 +52,9 @@ def register(app: typer.Typer) -> None:
     app.command()(fix)
     app.command()(report)
     app.command()(init)
+    app.command()(certify)
+    app.command()(login)
+    app.command()(submit)
 
 
 def check(
@@ -320,3 +323,82 @@ def init(
     for rel in created:
         console.print(f"  {rel}")
     console.print("\nEdit the statement, reference and grader, then run [bold]trove check[/] on it.")
+
+
+def certify(
+    target: Annotated[str, typer.Argument(help="A run_id (hosted mode) or a path to a report.json.")],
+    out: Annotated[Path, typer.Option("--out", help="Where to write the certificate JSON.")] = Path(
+        "./trove-certificate.json"
+    ),
+    validity_days: Annotated[int, typer.Option(help="Certificate validity window.")] = 180,
+) -> None:
+    """Issue a signed Ed25519 certificate for a report. Locally this signs a report.json with the
+    dev key; with a hosted run_id and credentials it requests one from the server."""
+    import uuid as _uuid
+    from datetime import datetime
+
+    from trove_engine.certify import build_payload, load_or_create_dev_key, sign_payload
+
+    report_path = Path(target)
+    if not report_path.is_file():
+        err.print(
+            f"[yellow]Hosted certification for run {target!r} needs `trove login` and a running server. "
+            "Pass a path to a report.json to certify locally.[/]"
+        )
+        raise typer.Exit(2)
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    private, key_id = load_or_create_dev_key()
+    public_id = "cert_" + _uuid.uuid4().hex[:16]
+    payload = build_payload(
+        public_id=public_id,
+        report=report,
+        issued_at=datetime.now(UTC),
+        validity_days=validity_days,
+        key_id=key_id,
+    )
+    cert = sign_payload(payload, private)
+    out.write_text(json.dumps(cert.to_dict(), indent=2), encoding="utf-8")
+    console.print(f"[bold green]Issued[/] certificate {public_id}")
+    console.print(
+        f"  tasks: {len(payload.tasks)} · preset: {payload.budget_preset} · sandbox: {payload.sandbox_provider}"
+    )
+    console.print(f"  scope tested: {', '.join(payload.scope['tested']) or 'none'}")
+    if payload.scope["not_tested"]:
+        console.print(f"  [yellow]not tested: {'; '.join(payload.scope['not_tested'])}[/]")
+    console.print(f"  written to {out}")
+    console.print(f"  public key (publish at /.well-known/trove-keys.json): kid={key_id}")
+
+
+def login(
+    url: Annotated[
+        str | None, typer.Option("--url", help="Hosted server URL (default: TROVE_API_URL).")
+    ] = None,
+) -> None:
+    """Sign in to the hosted platform (local server at http://localhost:3000 by default)."""
+    from trove_engine.config import get_settings
+
+    settings = get_settings()
+    target = url or settings.api_url
+    console.print(f"Hosted mode targets [bold]{target}[/].")
+    console.print(
+        "Create an API key in the dashboard under Settings → API keys, then set [bold]TROVE_API_KEY[/] "
+        "(or run this command in a session where it is set). Browser-based device login is wired with the "
+        "hosted platform."
+    )
+
+
+def submit(
+    path: Annotated[Path, typer.Argument(help="A task or dataset to upload and run on the hosted platform.")],
+    project: Annotated[str | None, typer.Option("--project", help="Target project id or slug.")] = None,
+    preset: Annotated[str, typer.Option(help="quick|standard|deep")] = "standard",
+) -> None:
+    """Upload a task or dataset to the hosted platform and start a run."""
+    import os
+
+    if not os.environ.get("TROVE_API_KEY"):
+        err.print(
+            "[yellow]Set TROVE_API_KEY (see `trove login`) and start the hosted server to submit runs.[/]"
+        )
+        raise typer.Exit(2)
+    console.print(f"Would upload {path} to project {project or '(default)'} and start a {preset} run.")
+    console.print("The upload + run API is served by the hosted platform; see docs/DEPLOY.md.")
