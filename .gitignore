@@ -49,3 +49,4 @@ Thumbs.db
 !.vscode/settings.json
 apps/web/next-env.d.ts
 trove-certificate.json
+.claude/scheduled_tasks.lock

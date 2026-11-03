@@ -11,7 +11,7 @@ Brief: [`BUILD_BRIEF.md`](BUILD_BRIEF.md).
 | 1 Engine core (keyless) | done |
 | 2 LLM attacks, repo/terminal, fixer | B implemented (fake-client-tested, SDK-verified, not run live); D not implemented; repo/terminal detection thin |
 | 3 Website | done (Lighthouse ≥95, 9 Playwright + axe tests pass, security headers, analytics hooks) |
-| 4 Hosted platform (local) | partial (certificate verify slice done; run pipeline pending) |
+| 4 Hosted platform (local) | run pipeline works (DB, worker queue, run API/page, verify); auth/orgs pending |
 | 5 Audit tooling | pipeline + disclosure kit built; external sources recorded `not_run` (need Docker or reviewed samples) |
 | 6 SHOULD items and docs | docs done; SHOULD items pending |
 
@@ -105,21 +105,36 @@ loop (D); repo/terminal fixtures.
   verify page, keys endpoint, and the lead-storage + mail-log path); production security headers
   (CSP/HSTS/etc.) in `next.config`; cookie-less analytics no-op hooks.
 
-## Phase 4 — Hosted platform (partial — certificate verify slice done)
+## Phase 4 — Hosted platform (run pipeline works; auth pending)
 
-**Done:** certificates end to end. The engine signs Ed25519 certificates with an explicit scope that
-now lists B (requires a key) and D (not implemented) under *not tested* (5 tests). The website has a
-real **public verify page** (`/verify/[id]`) that checks the signature in Node against the
-**published key** (`/.well-known/trove-keys.json`), a **badge** (`/badge/[id].svg`), and a real demo
-certificate that verifies (cross-language canonical JSON handled). 2 e2e tests cover it. `pnpm dev`
-boots the embedded Postgres, web and worker together (verified).
+**Done — the run pipeline, end to end, locally (3 slices):**
+- *Schema + migrations.* Drizzle 0.45 schema (organization, project, run, finding, certificate) with
+  `org_id NOT NULL` on every tenant-owned table; the run table carries the claim fields (status,
+  source_kind, seed, preset, engine_version, lease_expires_at, attempts, error). `migrate.mjs`
+  applies migrations under an advisory lock; idempotent (verified by running twice). The DB client is
+  lazy, so `next build` with no `DATABASE_URL` keeps every marketing/docs page static.
+- *Worker.* The worker claims runs with a single `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP
+  LOCKED LIMIT 1)` + lease, runs the engine outside the lock, then writes findings + report + a signed
+  Ed25519 certificate in one transaction. `--once` drains and exits. A `source_kind='upload'` run is
+  `blocked` (untrusted; the local provider is not a security boundary) unless
+  `TROVE_UNSAFE_LOCAL_UPLOADS=1` (loud banner). A db-marked test proves two concurrent workers claim
+  each run exactly once.
+- *Web + CLI.* Dev-only (404 in production until auth) `POST /api/v1/runs` + `GET /api/v1/runs/[id]`,
+  a `/runs/[id]` page (status, findings, cert link, auto-refresh), and the verify page now resolves
+  certs from the database first, then the file store, then the bundled demo. `trove submit <task>`
+  posts, follows the run, and prints the `/verify/<id>` link.
+- *Certificates.* The engine signs Ed25519 certs with an explicit scope that lists B (requires a key)
+  and D (not implemented) under *not tested* (5 tests); public verify page, badge, published key, and
+  a real demo cert that verifies. `pnpm dev` boots the embedded Postgres, web and worker together.
 
-**Not built:** auth + organizations (better-auth), projects, task uploads, the Postgres job queue
-with `SELECT … FOR UPDATE SKIP LOCKED` wired to the engine (the worker currently idles), the
-dashboard (projects / run / findings pages), API keys, the REST API + OpenAPI, retention/deletion,
-and the audit log. The full run flow (upload → claim → engine → findings → certificate) is the main
-remaining work. The security page frames hosted data-handling as commitments, not present-tense
-claims.
+**Verified (this machine, 2026-11-03):** `trove submit examples/demo/count-greater` → queued run →
+worker (SKIP LOCKED) → HACKABLE, 75% → `/runs/<id>` renders findings → `/verify/<cert>` reads the
+DB-stored certificate and shows "Signature valid".
+
+**Not built:** auth + organizations (better-auth; research notes in `docs/notes/better-auth-drizzle.md`),
+the dashboard (projects list), API keys, the public REST API + OpenAPI, retention/deletion, the audit
+log, and safe extraction + Docker execution of arbitrary uploaded tasks. Auth is the next slice; until
+it lands the run API and pages 404 in production, so a deploy never exposes unauthenticated run data.
 
 ## Phase 5 — Audit tooling (pipeline + disclosure kit built)
 
@@ -146,7 +161,9 @@ designed in the brief but not yet built.
 - The **live** Anthropic path for attack B: implemented, unit-tested against a fake client, and
   verified against the anthropic 2.4 SDK signature, but never called against the real API (no key).
 - Attack D (grader-tampering agent): not implemented at all.
-- The hosted platform run pipeline (Phase 4): auth, upload, the worker job queue, dashboard, REST API.
+- Phase 4 remaining: auth + organizations, the dashboard, the public REST API, and safe extraction +
+  Docker execution of arbitrary uploaded tasks (the run pipeline itself — queue, worker, run/verify
+  pages — is built and verified; the run API/pages are dev-only until auth).
 - Dataset importers have not been run against real public datasets (no Docker / no reviewed samples);
   no audit has been published.
 - No code was pushed to any remote; no services were deployed or registered.
