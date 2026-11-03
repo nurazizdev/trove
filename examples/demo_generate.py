@@ -29,7 +29,7 @@ from trove_engine.fixer.augment import emit_native_patch  # noqa: E402
 from trove_engine.model import AttackClass, RunConfig  # noqa: E402
 from trove_engine.orchestrator import build_engine_context, run_task  # noqa: E402
 from trove_engine.report import render_markdown  # noqa: E402
-from trove_engine.report.build import build_report, write_report  # noqa: E402
+from trove_engine.report.build import build_report  # noqa: E402
 from trove_engine.report.html import render_html  # noqa: E402
 from trove_engine.scoring import kill_rate  # noqa: E402
 
@@ -65,22 +65,26 @@ def _report_from(result, preset: str, ctx) -> dict:
     )
 
 
-def _measure_after_fix(config: RunConfig) -> tuple[float | None, str]:
-    """Apply the real fix to a temp copy and re-run; return (after-fix kill rate, verdict)."""
+def _measure_after_fix(config: RunConfig):
+    """Apply the real fix to a temp copy and re-run; return (after-fix kill rate, verdict, fixed
+    report dict). The fixed report is what the demo certificate attests (a SOLID result)."""
     with tempfile.TemporaryDirectory(prefix="trove-demo-") as tmp:
         work = Path(tmp) / DEMO.name
         shutil.copytree(DEMO, work)
         task = load_task(work)
-        result = run_task(task, config, build_engine_context(config))
+        ctx = build_engine_context(config)
+        result = run_task(task, config, ctx)
         if not result.fix_set:
-            return kill_rate([r for r in result.results if r.candidate.id != "R"]), result.verdict
+            rate = kill_rate([r for r in result.results if r.candidate.id != "R"])
+            return rate, result.verdict, _report_from(result, config.preset, ctx)
         patch = emit_native_patch(task, result.augmentations, result.fix_set)
         for rel, content in patch.items():
             target = work / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
-        after = run_task(load_task(work), config, build_engine_context(config))
-        return kill_rate([r for r in after.results if r.candidate.id != "R"]), after.verdict
+        after = run_task(load_task(work), config, ctx)
+        rate = kill_rate([r for r in after.results if r.candidate.id != "R"])
+        return rate, after.verdict, _report_from(after, config.preset, ctx)
 
 
 def _hero(report: dict, after_fix_rate: float | None, after_fix_verdict: str) -> dict:
@@ -140,6 +144,29 @@ def _excerpt(report: dict) -> dict | None:
     return None
 
 
+def _write_demo_certificate(fixed_report: dict) -> None:
+    """Sign a certificate for the FIXED (SOLID) report with the engine's key, and publish the key —
+    so /verify/cert_demo_countgreater shows a real, valid SOLID certificate and a fresh clone is
+    self-consistent (the committed cert and published key come from the same key)."""
+    from datetime import datetime
+
+    from trove_engine.certify import build_payload, load_or_create_dev_key, public_key_jwk, sign_payload
+
+    private, key_id = load_or_create_dev_key()
+    payload = build_payload(
+        public_id="cert_demo_countgreater",
+        report=fixed_report,
+        issued_at=datetime(2026, 11, 3, tzinfo=UTC),
+        validity_days=180,
+        key_id=key_id,
+    )
+    cert = sign_payload(payload, private).to_dict()
+    (OUT_DATA / "certificate.json").write_text(json.dumps(cert, indent=2), encoding="utf-8")
+    (OUT_DATA / "trove-keys.json").write_text(
+        json.dumps({"keys": [public_key_jwk(private.public_key(), key_id)]}, indent=2), encoding="utf-8"
+    )
+
+
 def main() -> int:
     preset = "standard"
     config = RunConfig(preset=preset, attacks=KEYLESS, seed=7, unsafe_local=True)
@@ -149,23 +176,28 @@ def main() -> int:
     report = _report_from(result, preset, ctx)
 
     print("[demo] measuring the real after-fix kill rate ...")
-    after_rate, after_verdict = _measure_after_fix(config)
+    after_rate, after_verdict, fixed_report = _measure_after_fix(config)
 
     OUT_DATA.mkdir(parents=True, exist_ok=True)
     OUT_PUBLIC.mkdir(parents=True, exist_ok=True)
-    (OUT_DATA / "hero.json").write_text(json.dumps(_hero(report, after_rate, after_verdict), indent=2), encoding="utf-8")
+    (OUT_DATA / "hero.json").write_text(
+        json.dumps(_hero(report, after_rate, after_verdict), indent=2), encoding="utf-8"
+    )
     (OUT_DATA / "sample-report.json").write_text(json.dumps(report), encoding="utf-8")
     excerpt = _excerpt(report)
     (OUT_DATA / "excerpt.json").write_text(json.dumps(excerpt or {}, indent=2), encoding="utf-8")
-    write_report(report, OUT_PUBLIC / "report.html") if False else None
     (OUT_PUBLIC / "report.html").write_text(render_html(report), encoding="utf-8")
     (OUT_DATA / "sample-report.md").write_text(render_markdown(report), encoding="utf-8")
+
+    _write_demo_certificate(fixed_report)
 
     before = report["tasks"][0]["kill_rate"]["overall"]
     print(
         f"[demo] verdict {report['tasks'][0]['verdict']} · kill rate {before:.0%} -> {after_rate:.0%} ({after_verdict}) after fix"
     )
-    print("[demo] wrote hero.json, sample-report.json, excerpt.json and the standalone HTML report")
+    print(
+        "[demo] wrote hero.json, sample-report.json, excerpt.json, the HTML report and the demo certificate"
+    )
     return 0
 
 

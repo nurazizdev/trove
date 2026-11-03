@@ -14,5 +14,8 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Isolate test leads/mail from the real .data/ so the form test can assert storage without
+    // polluting it. The directory is created fresh under the OS temp dir.
+    env: { TROVE_DATA_DIR: process.env.PLAYWRIGHT_DATA_DIR || "" },
   },
 });

@@ -185,7 +185,7 @@ function HowItWorks() {
   const steps = [
     {
       t: "Connect",
-      p: "Point Trove at a task, a dataset, or a Terminal-Bench, SWE-bench or verifiers environment. Run it locally in a sandbox (Docker when available).",
+      p: "Point Trove at a task or dataset in the native format, or import a competitive-programming, Terminal-Bench, SWE-bench or verifiers environment. Run it locally in a sandbox (Docker when available).",
     },
     {
       t: "Attack",

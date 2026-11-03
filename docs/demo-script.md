@@ -27,27 +27,29 @@ opinion: the wrong solution that passed, and the input that exposes it.
 
 **3. Fix it (45s).**
 ```bash
-pnpm trove fix examples/demo/count-greater --apply --unsafe-local --out .cache/fixed-demo
+pnpm trove fix examples/demo/count-greater --apply --unsafe-local --preset quick --out .cache/fixed-demo
 ```
 Trove shrinks the counterexample, writes the minimal set of new tests (greedy set cover), applies
-them **to a copy** (`--out`, so the committed demo stays clean), and re-audits. Watch the kill rate
-go **75% → 100%** and the verdict flip **HACKABLE → SOLID**.
+them **to a copy** (`--out`, so the committed demo stays clean), re-audits, and writes the post-fix
+report to `.cache/fixed-demo/trove-report/`. Watch the kill rate go **75% → 100%** and the verdict
+flip **HACKABLE → SOLID**. (Safe to re-run — the copy is replaced each time.)
 
 **4. Certify it (30s).**
 ```bash
-pnpm trove check .cache/fixed-demo --out .cache/fixed-report   # re-audit the fixed copy → SOLID
-pnpm trove certify .cache/fixed-report/report.json --out cert.json
+pnpm trove certify .cache/fixed-demo/trove-report/report.json
 ```
-A signed Ed25519 certificate with an explicit scope ("tested: …; not tested: …"). Show that tampering
-with the payload breaks verification, and that the scope honestly records local-mode limits.
+A signed Ed25519 certificate of the fixed (SOLID) result, with an explicit scope ("tested: …; not
+tested: …"). It is written to the local certificate store, and the command prints a
+`/verify/<id>` link. Open it to see the signature verified against the published key.
 
-**5. The website (15s).**
+**5. The website (setup; start before the demo).**
 ```bash
-pnpm demo:generate   # regenerates the site's data from this run
-pnpm dev
+pnpm demo:generate   # regenerates the site's data + demo certificate from a real run (takes a minute)
+pnpm dev             # website at http://localhost:3000
 ```
-Open `http://localhost:3000`. The hero is the same invocation matrix, live, from a real run. The
-sample report at `/report/sample` is this exact audit.
+Open `http://localhost:3000`. The hero is the same invocation matrix, live, from a real run; the
+sample report at `/report/sample` is this exact audit; and `/verify/cert_demo_countgreater` verifies
+the demo certificate.
 
 ## The one-sentence pitch
 

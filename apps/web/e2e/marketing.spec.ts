@@ -15,12 +15,24 @@ test("sample report loads with findings", async ({ page }) => {
   await expect(page.locator(".finding").first()).toBeVisible();
 });
 
-test("design-partner form submits and stores a lead", async ({ page }) => {
+test("design-partner form submits, stores the lead, and writes the mail log", async ({ page }) => {
+  const marker = `pw+${Date.now()}@example.com`;
   await page.goto("/");
   await page.locator("#dp-name").fill("Test Person");
-  await page.locator("#dp-email").fill("test@example.com");
+  await page.locator("#dp-email").fill(marker);
   await page.getByRole("button", { name: /request a free audit/i }).click();
   await expect(page.getByText(/we.ll be in touch/i)).toBeVisible({ timeout: 15000 });
+
+  // The lead was persisted and a notification mail was written (dev mail log). §10.5.
+  const dataDir = process.env.PLAYWRIGHT_DATA_DIR;
+  if (dataDir) {
+    const fs = await import("node:fs/promises");
+    const path = await import("node:path");
+    const leads = await fs.readFile(path.join(dataDir, "leads.jsonl"), "utf8");
+    expect(leads).toContain(marker);
+    const mail = await fs.readdir(path.join(dataDir, "mail"));
+    expect(mail.length).toBeGreaterThan(0);
+  }
 });
 
 test("honeypot submissions are silently accepted without storing", async ({ request }) => {

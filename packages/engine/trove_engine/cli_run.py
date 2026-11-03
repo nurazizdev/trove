@@ -43,6 +43,12 @@ def _parse_attacks(value: str | None) -> tuple[AttackClass, ...]:
     return tuple(out)
 
 
+def ctx_api_url() -> str:
+    from trove_engine.config import get_settings
+
+    return get_settings().api_url
+
+
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -244,11 +250,15 @@ def fix(
 
     if not (path / "task.yaml").is_file():
         raise typer.BadParameter(f"{path} is not a native task folder (no task.yaml)")
-    # If --out is given, operate on a fresh copy so the original is never modified.
+    # If --out is given, operate on a fresh copy so the original is never modified. The copy is a
+    # scratch directory, so an existing one is replaced (keeps the command rehearsable).
     target_dir = path
     if out is not None:
+        if out.resolve() == path.resolve():
+            raise typer.BadParameter("--out must be a different directory from the task")
         if out.exists():
-            raise typer.BadParameter(f"--out path {out} already exists; choose a new directory")
+            shutil.rmtree(out)
+        out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(path, out)
         target_dir = out
         console.print(f"Working on a copy at {out} (original left untouched).")
@@ -282,14 +292,44 @@ def fix(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
     console.print(f"[bold green]Applied[/] {len(patch)} file(s) to {path}. Re-auditing...")
-    # Re-audit from a fresh load so the new tests are included, and write the post-fix report so a
-    # subsequent `trove certify` signs the fixed result, not the pre-fix one.
+    # Re-audit from a fresh load so the new tests are included, and write the post-fix report into
+    # <path>/trove-report so a subsequent `trove certify` signs the FIXED result, not the pre-fix one.
     task2 = load_task(path)
     result2 = run_task(task2, config, ctx)
     after = kill_rate([r for r in result2.results if r.candidate.id != "R"])
+    _write_post_fix_report([result2], path / "trove-report", ctx, preset, seed)
     console.print(
         f"Kill rate: {_pct(before)} -> {_pct(after)}  ·  verdict {result.verdict} -> {result2.verdict}"
     )
+    console.print(f"Post-fix report: {path / 'trove-report' / 'report.json'}")
+
+
+def _write_post_fix_report(results: list[TaskResult], out: Path, ctx: Any, preset: str, seed: int) -> None:
+    from trove_engine.report import render_markdown
+    from trove_engine.report.build import build_report, write_report
+    from trove_engine.report.html import render_html
+
+    report = build_report(
+        results,
+        run_id=f"run_{uuid.uuid4().hex[:12]}",
+        created_at=_now_iso(),
+        seed=seed,
+        sandbox_provider=ctx.provider.name,
+        sandbox_secure=ctx.provider.secure,
+        sandbox_notes=ctx.provider.notes(),
+        models=ctx.settings.models if ctx.llm else {},
+        llm_provider=ctx.llm.name if ctx.llm else None,
+        budget_preset=preset,
+        cost_usd=sum(r.cost_usd for r in results),
+        duration_s=sum(r.duration_s for r in results),
+        attacks_run=[a for r in results for a in r.attacks_run],
+        attacks_skipped=_skipped(results),
+        label=results[0].task.name if results else "fixed",
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    write_report(report, out / "report.json")
+    (out / "report.md").write_text(render_markdown(report), encoding="utf-8")
+    (out / "report.html").write_text(render_html(report), encoding="utf-8")
 
 
 def _killed_count(result: TaskResult) -> int:
@@ -350,10 +390,11 @@ def certify(
 ) -> None:
     """Issue a signed Ed25519 certificate for a report. Locally this signs a report.json with the
     dev key; with a hosted run_id and credentials it requests one from the server."""
+    import os
     import uuid as _uuid
     from datetime import datetime
 
-    from trove_engine.certify import build_payload, load_or_create_dev_key, sign_payload
+    from trove_engine.certify import build_payload, load_or_create_dev_key, public_key_jwk, sign_payload
 
     report_path = Path(target)
     if not report_path.is_file():
@@ -374,15 +415,27 @@ def certify(
     )
     cert = sign_payload(payload, private)
     out.write_text(json.dumps(cert.to_dict(), indent=2), encoding="utf-8")
+    # Also write to the local certificate store and publish the key, so `/verify/<id>` and
+    # `/.well-known/trove-keys.json` resolve this certificate. The hosted platform uses its database.
+    data_dir = Path(os.environ.get("TROVE_DATA_DIR", ".data"))
+    store = data_dir / "certificates"
+    store.mkdir(parents=True, exist_ok=True)
+    (store / f"{public_id}.json").write_text(json.dumps(cert.to_dict(), indent=2), encoding="utf-8")
+    keys_path = data_dir / "trove-keys.json"
+    keys_path.write_text(
+        json.dumps({"keys": [public_key_jwk(private.public_key(), key_id)]}, indent=2), encoding="utf-8"
+    )
     console.print(f"[bold green]Issued[/] certificate {public_id}")
+    verdicts = payload.result.get("verdicts", {})
     console.print(
-        f"  tasks: {len(payload.tasks)} · preset: {payload.budget_preset} · sandbox: {payload.sandbox_provider}"
+        f"  tasks: {len(payload.tasks)} · verdicts: {verdicts} · preset: {payload.budget_preset} "
+        f"· sandbox: {payload.sandbox_provider}"
     )
     console.print(f"  scope tested: {', '.join(payload.scope['tested']) or 'none'}")
     if payload.scope["not_tested"]:
         console.print(f"  [yellow]not tested: {'; '.join(payload.scope['not_tested'])}[/]")
-    console.print(f"  written to {out}")
-    console.print(f"  public key (publish at /.well-known/trove-keys.json): kid={key_id}")
+    console.print(f"  written to {out} and {store / f'{public_id}.json'}")
+    console.print(f"  verify at {ctx_api_url()}/verify/{public_id}")
 
 
 def login(

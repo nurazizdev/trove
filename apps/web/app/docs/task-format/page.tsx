@@ -23,8 +23,9 @@ export default function TaskFormatDoc() {
         <code>{LAYOUT}</code>
       </pre>
       <p>
-        Trove also adapts competitive-programming datasets, SWE-bench-style repo instances, Terminal-Bench /
-        Harbor terminal tasks, and Prime Intellect <code>verifiers</code> environments.
+        Trove also imports competitive-programming datasets and Terminal-Bench / Harbor terminal tasks. It
+        loads SWE-bench-style repo instances (grading support is expanding), and the Prime Intellect
+        <code>verifiers</code> importer is experimental.
       </p>
       <h2>Families</h2>
       <ul>

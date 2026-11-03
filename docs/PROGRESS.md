@@ -21,22 +21,6 @@ fixed by adding tests; see `benchmarks.md`). Coverage: 12 of 30 flaw types; fixt
 engine-aware (a coverage benchmark, not an independent red-team). Website Lighthouse 100/97/100/100
 desktop & mobile, axe clean. Demo `count-greater`: 75% → 100% (SOLID) after a real `fix --apply`.
 
-## How to demo this in 3 minutes (see docs/demo-script.md for the full script)
-
-```bash
-pnpm install && node scripts/uv.mjs sync --all-packages   # one-time
-pnpm trove doctor                                         # environment check
-pnpm trove check examples/demo/count-greater --preset quick   # → HACKABLE, survivors with proof
-pnpm trove fix examples/demo/count-greater --apply --unsafe-local  # → kill rate 75% → 100%, SOLID
-pnpm demo:generate                                        # exports real data for the website
-pnpm dev                                                  # website at http://localhost:3000
-```
-
-Open `http://localhost:3000` for the landing page (live invocation matrix from a real run) and
-`http://localhost:3000/report/sample` for the full report.
-
----
-
 ## Phase 0 — Foundations (done)
 
 pnpm + uv monorepo, embedded Postgres 18.6 for local dev, `pnpm dev` (db + web + worker), `trove
@@ -140,3 +124,30 @@ designed in the brief but not yet built.
 - Playwright/axe web tests and production security headers.
 - Dataset importers and a published audit.
 - No code was pushed to any remote; no services were deployed or registered.
+
+---
+
+## How to demo this in 3 minutes (full script: docs/demo-script.md)
+
+One-time setup, and start the site before the demo (demo:generate takes about a minute):
+
+```bash
+pnpm install && node scripts/uv.mjs sync --all-packages
+pnpm demo:generate      # real data + demo certificate for the website
+pnpm dev                # http://localhost:3000  (db + web + worker)
+```
+
+The demo (all local, no keys), each command safe to re-run:
+
+```bash
+pnpm trove doctor
+pnpm trove check examples/demo/count-greater --preset quick
+#   → HACKABLE, 75% kill, 5 survivors (each with a distinguishing input)
+pnpm trove fix examples/demo/count-greater --apply --unsafe-local --preset quick --out .cache/fixed-demo
+#   → 75% → 100%, HACKABLE → SOLID  (fix applied to a copy; the committed demo stays clean)
+pnpm trove certify .cache/fixed-demo/trove-report/report.json
+#   → a SOLID certificate; open the printed /verify/<id> link
+```
+
+On the site: `/` (live invocation matrix from a real run), `/report/sample` (this exact audit),
+`/verify/cert_demo_countgreater` (the demo certificate, verified against the published key).
