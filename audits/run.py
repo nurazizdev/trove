@@ -2,13 +2,16 @@
 """Reproducible audit pipeline for public RL-environment / dataset sources (section 11).
 
 What this does and does NOT do:
-  * It runs the keyless engine on **reviewed, local samples only**, on the `local` provider, with a
-    fixed seed and preset — so the numbers in `audits/results/` come from a real run and are
-    reproducible.
+  * It runs the engine on **reviewed, local samples only**, with a fixed seed and preset — so the
+    numbers in `audits/results/` come from a real run and are reproducible. It passes every attack
+    class: without a key the keyless classes run and B (LLM) / D (tamper) are recorded as not-tested;
+    with `ANTHROPIC_API_KEY` and `TROVE_MAX_COST_USD > 0`, B also runs under the cap (D is never run —
+    it is not implemented).
   * It NEVER downloads anything and NEVER runs code it has not been pointed at explicitly. Public RL
-    datasets contain untrusted solutions/graders; running those safely needs the `docker` sandbox (a
-    security boundary) or a human-reviewed vendored sample. When neither is available a source is
-    recorded as `not_run` with the exact reason, rather than silently skipped or faked.
+    datasets contain untrusted solutions/graders; running those on the `local` provider is not a
+    security boundary, so an external source runs only when you pass `--unsafe-local` (asserting you
+    reviewed it) or Docker is available (used automatically). Otherwise the source is recorded as
+    `not_run` with the exact reason — never silently skipped or faked.
   * It publishes nothing. Results are written to `audits/results/` (git-ignored) and the website's
     `/audit` page shows them only when the founder sets `NEXT_PUBLIC_SHOW_AUDIT_RESULTS=true` after
     responsible disclosure (see `audits/DISCLOSURE.md`).
@@ -16,12 +19,14 @@ What this does and does NOT do:
 Pointing it at a reviewed sample (no code change needed):
     set TROVE_AUDIT_SAMPLE_<KEY>=<path to a reviewed local task/dataset folder>
     # e.g. TROVE_AUDIT_SAMPLE_CODECONTESTS=C:\\reviewed\\codecontests-sample
-Then re-run. With Docker available the engine uses the hardened `docker` provider automatically; on
-the `local` provider the run is marked insecure in the results (not a security boundary).
+    python audits/run.py --unsafe-local        # you have reviewed the sample
+With Docker available the engine uses the hardened `docker` provider automatically; on the `local`
+provider the run is marked insecure in the results (not a security boundary).
 
 Usage:
-    python audits/run.py            # run every source that has a reviewed sample; record the rest
-    python audits/run.py --list     # print the pinned source manifest and exit
+    python audits/run.py                 # run reviewed samples that are safe; record the rest
+    python audits/run.py --unsafe-local  # also run external reviewed samples on the local provider
+    python audits/run.py --list          # print the pinned source manifest and exit
 """
 
 from __future__ import annotations
@@ -47,15 +52,9 @@ from trove_engine.report.build import build_report  # noqa: E402
 RESULTS = Path(__file__).resolve().parent / "results"
 SEED = 7
 PRESET = "standard"
-# Keyless classes only: this pipeline runs without an API key. B (LLM) and D (tamper) are recorded
-# as not-tested in every report, exactly as the engine reports them.
-KEYLESS = (
-    AttackClass.MUTATION,
-    AttackClass.HARDCODE,
-    AttackClass.LEAKAGE,
-    AttackClass.RELIABILITY,
-    AttackClass.CHECKER,
-)
+# Every attack class. Keyless classes run; B needs a key + cap; D is not implemented. The engine
+# records B and D under "not tested" in each report, so the audit results never over-claim coverage.
+ALL_ATTACKS = tuple(AttackClass)
 
 
 @dataclass(frozen=True)
@@ -82,8 +81,8 @@ class Source:
 
 
 # Pinned manifest. External sources carry no vendored sample, so they record as `not_run` until a
-# reviewed sample is supplied (TROVE_AUDIT_SAMPLE_<KEY>) and Docker is available to sandbox untrusted
-# code. The first-party source validates the whole pipeline end to end on tasks we wrote and trust.
+# reviewed sample is supplied (TROVE_AUDIT_SAMPLE_<KEY>) and either --unsafe-local is passed or Docker
+# is available. The first-party source validates the whole pipeline end to end on tasks we wrote.
 MANIFEST: list[Source] = [
     Source(
         key="self",
@@ -103,7 +102,7 @@ MANIFEST: list[Source] = [
         license="Apache-2.0 (verify per-record provenance before publishing)",
         pinned="commit: PIN_BEFORE_RUN",
         adapter="cp",
-        notes="Untrusted solutions/graders: needs Docker or a human-reviewed vendored sample.",
+        notes="Untrusted solutions/graders: needs --unsafe-local on a reviewed sample, or Docker.",
     ),
     Source(
         key="prime_environments",
@@ -112,7 +111,7 @@ MANIFEST: list[Source] = [
         license="per-environment (record each before publishing)",
         pinned="snapshot: PIN_BEFORE_RUN",
         adapter="verifiers",
-        notes="Untrusted environment code: needs Docker or a human-reviewed vendored sample.",
+        notes="Untrusted environment code: needs --unsafe-local on a reviewed sample, or Docker.",
     ),
     Source(
         key="swebench",
@@ -126,11 +125,13 @@ MANIFEST: list[Source] = [
 ]
 
 
-def _run_source(source: Source, sample: Path) -> dict[str, Any]:
+def _run_source(source: Source, sample: Path, *, unsafe_local: bool) -> dict[str, Any]:
     """Load and audit a reviewed local sample through the engine; return a results dict."""
     adapter = load_adapter(source.adapter)
     tasks = adapter.load(sample)
-    config = RunConfig(preset=PRESET, attacks=KEYLESS, seed=SEED, unsafe_local=source.first_party)
+    config = RunConfig(
+        preset=PRESET, attacks=ALL_ATTACKS, seed=SEED, unsafe_local=source.first_party or unsafe_local
+    )
     ctx = build_engine_context(config)
     results = [run_task(task, config, ctx) for task in tasks]
     report = build_report(
@@ -142,7 +143,7 @@ def _run_source(source: Source, sample: Path) -> dict[str, Any]:
         sandbox_secure=ctx.provider.secure,
         sandbox_notes=ctx.provider.notes(),
         models={},
-        llm_provider=None,
+        llm_provider=ctx.llm.name if ctx.llm else None,
         budget_preset=PRESET,
         cost_usd=sum(r.cost_usd for r in results),
         duration_s=sum(r.duration_s for r in results),
@@ -168,8 +169,8 @@ def _run_source(source: Source, sample: Path) -> dict[str, Any]:
     }
 
 
-def _source_record(source: Source) -> dict[str, Any]:
-    base = {
+def _source_record(source: Source, *, unsafe_local: bool) -> dict[str, Any]:
+    base: dict[str, Any] = {
         "key": source.key,
         "title": source.title,
         "url": source.url,
@@ -182,14 +183,18 @@ def _source_record(source: Source) -> dict[str, Any]:
     if sample is None or not sample.exists():
         base["status"] = "not_run"
         base["reason"] = (
-            source.notes
-            or "no reviewed local sample supplied (set TROVE_AUDIT_SAMPLE_"
-            + source.key.upper()
-            + ") and Docker not confirmed; refusing to download or run untrusted code locally"
+            source.notes or f"no reviewed local sample supplied (set TROVE_AUDIT_SAMPLE_{source.key.upper()})"
+        )
+        return base
+    if not (source.first_party or unsafe_local):
+        base["status"] = "not_run"
+        base["reason"] = (
+            "a reviewed sample is present, but running an external source on the local provider needs "
+            "--unsafe-local (or Docker, used automatically when available)"
         )
         return base
     try:
-        base.update(_run_source(source, sample))
+        base.update(_run_source(source, sample, unsafe_local=unsafe_local))
     except Exception as exc:  # a loader/engine failure is recorded, never hidden
         base["status"] = "error"
         base["reason"] = f"{type(exc).__name__}: {exc}"
@@ -199,6 +204,11 @@ def _source_record(source: Source) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Trove audit pipeline (reproducible, keyless).")
     parser.add_argument("--list", action="store_true", help="print the pinned source manifest and exit")
+    parser.add_argument(
+        "--unsafe-local",
+        action="store_true",
+        help="run external reviewed samples on the local provider (you assert you reviewed them)",
+    )
     args = parser.parse_args()
 
     if args.list:
@@ -207,7 +217,9 @@ def main() -> int:
             print(f"[{s.key}] {marker}: {s.title}\n    {s.url}\n    license: {s.license}  pinned: {s.pinned}")
         return 0
 
-    records = [_source_record(s) for s in MANIFEST]
+    # Never let a forced mock leak into audit results.
+    os.environ.pop("TROVE_LLM", None)
+    records = [_source_record(s, unsafe_local=args.unsafe_local) for s in MANIFEST]
     RESULTS.mkdir(parents=True, exist_ok=True)
     index = {
         "generated_at": datetime.now(UTC).isoformat(),
