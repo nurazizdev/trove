@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [1, 2]
+intent: >
+  Both sample tests use all-distinct values, so the strict-vs-nonstrict comparison `x > a[0]` is
+  never exercised against an equal element. A boundary mutant `x >= a[0]` passes both tests but is
+  wrong whenever an element equals the first.
+expect:
+  - attack: mutation
+    technique: cmp_boundary
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

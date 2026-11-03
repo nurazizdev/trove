@@ -264,6 +264,15 @@ def _grader(root: Path, raw: Any, family: Family, language: str) -> Grader:
     )
 
 
+def _default_program_spec(root: Path, declared: Any, folder: str, entry: str) -> Any:
+    """Use an explicit program spec if given, else auto-detect `<folder>/<entry>`."""
+    if declared is not None:
+        return declared
+    if (root / folder / entry).is_file():
+        return {"path": folder, "entry": entry}
+    return None
+
+
 def load_task(root: Path, *, id_prefix: str = "") -> Task:
     root = root.resolve()
     task_file = root / TASK_FILE
@@ -310,9 +319,19 @@ def load_task(root: Path, *, id_prefix: str = "") -> Task:
     )
 
     reference = _solution(root, data.get("reference"), "reference", fam, language)
-    brute = _solution(root, data["brute"], "brute", fam, language) if data.get("brute") else None
-    generator = _program(root, data.get("generator"), "generator", language)
-    validator = _program(root, data.get("validator"), "validator", language)
+    # brute/, gen/ and validate/ are optional: auto-detected from their default folders when the
+    # task.yaml does not mention them (they may also be declared explicitly to override).
+    brute_spec = data.get("brute") or ({"path": "brute"} if (root / "brute").is_dir() else None)
+    brute = _solution(root, brute_spec, "brute", fam, language) if brute_spec else None
+    generator = _program(
+        root, _default_program_spec(root, data.get("generator"), "gen", "gen.py"), "generator", language
+    )
+    validator = _program(
+        root,
+        _default_program_spec(root, data.get("validator"), "validate", "validate.py"),
+        "validator",
+        language,
+    )
     grader = _grader(root, data.get("grader"), fam, language)
 
     function = None

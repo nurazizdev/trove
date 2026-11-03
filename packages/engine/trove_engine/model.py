@@ -498,8 +498,8 @@ class Budget:
     @staticmethod
     def for_preset(preset: str) -> Budget:
         table = {
-            "quick": Budget(30, 5, 0, 0, 1, 200),
-            "standard": Budget(100, 10, 1, 30, 1, 500),
-            "deep": Budget(300, 30, 3, 60, 3, 2000),
+            "quick": Budget(30, 5, 0, 0, 1, 60),
+            "standard": Budget(100, 10, 1, 30, 1, 200),
+            "deep": Budget(300, 30, 3, 60, 3, 800),
         }
         return table[preset]
