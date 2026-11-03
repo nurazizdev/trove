@@ -38,12 +38,12 @@
   margin-left: auto;
   align-items: center;
 }
-.site-nav a {
+.site-nav a:not(.btn) {
   color: var(--color-ink-2);
   text-decoration: none;
   font-size: 14.5px;
 }
-.site-nav a:hover {
+.site-nav a:not(.btn):hover {
   color: var(--color-ink);
 }
 .btn {
@@ -144,13 +144,16 @@
   border-radius: 6px;
   letter-spacing: 0.02em;
 }
+/* Opaque tints (mixed with the surface, not transparent) so contrast is well-defined. The text is
+   the verdict colour nudged toward the ink colour, which darkens it on the light tint and keeps it
+   bright on the dark tint — AA in both themes while still reading as red/green. */
 .verdict-chip.hackable {
-  background: color-mix(in srgb, var(--color-wa) 16%, transparent);
-  color: var(--color-wa);
+  background: color-mix(in srgb, var(--color-wa) 16%, var(--color-surface));
+  color: color-mix(in srgb, var(--color-wa) 82%, var(--color-ink));
 }
 .verdict-chip.solid {
-  background: color-mix(in srgb, var(--color-ac) 16%, transparent);
-  color: var(--color-ac);
+  background: color-mix(in srgb, var(--color-ac) 16%, var(--color-surface));
+  color: color-mix(in srgb, var(--color-ac) 82%, var(--color-ink));
 }
 .matrix-topline .kr {
   color: var(--color-muted);
@@ -215,11 +218,11 @@ tr.is-ref th[scope="row"] .cid {
   font-size: 11px;
   transition: background 0.2s ease, color 0.2s ease;
 }
-/* Tinted background + saturated colored label: accessible (AA) in both light and dark themes,
-   unlike white text on a solid colour which fails contrast in at least one theme. */
+/* Tinted background + a label in the verdict colour nudged toward the ink colour, so it is AA on
+   the tint in both light and dark themes (plain white or the raw verdict colour fails in one). */
 .cell.shown {
   background: color-mix(in srgb, var(--cell) 18%, var(--color-surface));
-  color: var(--cell);
+  color: color-mix(in srgb, var(--cell) 72%, var(--color-ink));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cell) 36%, transparent);
 }
 .cell.shown[aria-label="SKIP"],
@@ -728,7 +731,7 @@ section.band {
 }
 .report-matrix .cell.shown {
   background: color-mix(in srgb, var(--cell) 18%, var(--color-surface));
-  color: var(--cell);
+  color: color-mix(in srgb, var(--cell) 72%, var(--color-ink));
 }
 .finding {
   border: 1px solid var(--color-line);

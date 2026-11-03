@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BRAND } from "@/lib/brand";
+import { track } from "@/lib/analytics";
 
 const BUILDS = ["RL environments", "coding data", "evals", "RL fine-tuning", "AI lab", "other"];
 const VOLUMES = ["< 100", "100–1,000", "1,000–10,000", "10,000+", "not sure yet"];
@@ -27,6 +28,7 @@ export function DesignPartnerForm() {
       source: "landing",
     };
     setStatus("sending");
+    track("form_submit");
     try {
       const res = await fetch("/api/v1/leads", {
         method: "POST",
@@ -59,7 +61,7 @@ export function DesignPartnerForm() {
   }
 
   return (
-    <form className="form-card" onSubmit={onSubmit} noValidate>
+    <form className="form-card" onSubmit={onSubmit} onFocus={() => track("form_start")} noValidate>
       <div className="form-row">
         <div className="field">
           <label htmlFor="dp-name">Name</label>

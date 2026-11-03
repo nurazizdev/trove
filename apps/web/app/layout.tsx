@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { BRAND } from "@trove/brand";
 import { display, mono, sans } from "@/lib/fonts";
 import { siteUrl } from "@/lib/site";
+import { Analytics } from "@/components/Analytics";
 import "./globals.css";
 import "./sections.css";
 
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         {children}
+        <Analytics />
       </body>
     </html>
   );
