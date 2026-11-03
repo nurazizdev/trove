@@ -9,15 +9,7 @@ Measured by `examples/benchmark.py` on the seeded-flaw fixture suite. Every numb
 - Fix gate (fix --apply raises kill rate to 100%): **18/20** fixable fixtures
 - Fix-gate shortfalls: ['chk-float-tolerance: 0.7->0.9', 'chk-prefix-only: 0.4->0.9']
 
-
 ## Notes
 
-The fix gate measures `trove fix --apply` raising the kill rate to 100%. The two shortfalls are both
-checker-flaw fixtures, and this is expected and correct: test augmentation adds new inputs, but a
-lenient custom checker still accepts a wrong-but-within-tolerance output on every input, so the real
-fix is tightening the checker, not adding tests. Trove reports those findings (attack class G) and
-does not pretend a test augmentation closes them.
+The fix gate measures `trove fix --apply` raising the kill rate to 100%. Shortfalls are expected on **checker-flaw** fixtures. The fixer decides which survivors a new test would kill using the task's OWN grader comparator, not Trove's strict check, so it never overstates. On a lenient custom checker (e.g. an absurd float tolerance), a wrong-but-within-tolerance output is accepted on every input, so no added test can reject those survivors — the fix set kills the ones it genuinely can and stops short of 100%. The real fix is tightening the checker, which Trove reports as an attack-class-G finding; it does not pretend a test augmentation closes a checker weakness.
 
-Gate check: Phase 1 targets keyless recall ≥ 80% and 0 Critical/High false alarms; Phase 2 targets
-keyless recall ≥ 90%. Measured: **100% recall, 0 false alarms** on the current suite. Repo/terminal
-and LLM-only fixtures are not yet included; those families' recall will be measured as they are added.

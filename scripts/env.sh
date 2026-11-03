@@ -11,3 +11,6 @@ for d in "$APPDATA_POSIX/Python/Python314/Scripts" "$APPDATA_POSIX/Python/Python
   if [ -x "$d/uv.exe" ] || [ -x "$d/uv" ]; then PATH="$d:$PATH"; break; fi
 done
 export PATH
+# Keep the CLI's config/keys inside the repo's gitignored .data/ during development, so running the
+# engine never writes to ~/.trove (outside the repo).
+export TROVE_HOME="$TROVE_ROOT/.data/trove-home"

@@ -222,21 +222,37 @@ def fix(
     apply: Annotated[
         bool, typer.Option("--apply", help="Write the fix-set augmentations into the task.")
     ] = False,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Apply into a COPY of the task here, leaving the original untouched."),
+    ] = None,
     preset: Annotated[str, typer.Option(help="quick|standard|deep")] = "standard",
     sandbox: Annotated[str | None, typer.Option(help="docker|local|cloud")] = None,
     unsafe_local: Annotated[bool, typer.Option("--unsafe-local")] = False,
     seed: Annotated[int, typer.Option(help="Deterministic run seed.")] = 0,
 ) -> None:
-    """Propose the minimal set of new tests that rejects every survivor; --apply writes them in."""
+    """Propose the minimal set of new tests that rejects every survivor; --apply writes them in.
+
+    With --out, the fix is applied to a copy at that path and the original is left unchanged — the
+    safe way to try the fix on a task you do not want to modify (e.g. a bundled example)."""
+    import shutil
+
     from trove_engine.adapters.native import load_task
-    from trove_engine.execution import make_runner
-    from trove_engine.fixer import build_fix_set
-    from trove_engine.fixer.augment import build_augmentations, emit_native_patch
+    from trove_engine.fixer.augment import emit_native_patch
     from trove_engine.orchestrator import build_engine_context, run_task
     from trove_engine.scoring import kill_rate
 
     if not (path / "task.yaml").is_file():
         raise typer.BadParameter(f"{path} is not a native task folder (no task.yaml)")
+    # If --out is given, operate on a fresh copy so the original is never modified.
+    target_dir = path
+    if out is not None:
+        if out.exists():
+            raise typer.BadParameter(f"--out path {out} already exists; choose a new directory")
+        shutil.copytree(path, out)
+        target_dir = out
+        console.print(f"Working on a copy at {out} (original left untouched).")
+    path = target_dir
     task = load_task(path)
     config = RunConfig(
         preset=cast(Any, preset),
@@ -265,12 +281,12 @@ def fix(
         target = path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
-    console.print(f"[bold green]Applied[/] {len(patch)} file(s). Re-auditing...")
-    # Re-audit from a fresh load so the new tests are included.
+    console.print(f"[bold green]Applied[/] {len(patch)} file(s) to {path}. Re-auditing...")
+    # Re-audit from a fresh load so the new tests are included, and write the post-fix report so a
+    # subsequent `trove certify` signs the fixed result, not the pre-fix one.
     task2 = load_task(path)
     result2 = run_task(task2, config, ctx)
     after = kill_rate([r for r in result2.results if r.candidate.id != "R"])
-    _ = make_runner, build_augmentations, build_fix_set
     console.print(
         f"Kill rate: {_pct(before)} -> {_pct(after)}  ·  verdict {result.verdict} -> {result2.verdict}"
     )

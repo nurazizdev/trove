@@ -33,37 +33,37 @@ const ATTACKS = [
     tag: "A · mutation",
     name: "Mutation",
     body: "Hundreds of semantic mutants of your reference — flipped comparisons, off-by-ones, dropped branches.",
-    eg: "x > k became x >= k and still passed every test.",
+    eg: "Catches: a strict comparison relaxed to non-strict that still passes every test.",
   },
   {
     tag: "B · plausible-wrong",
     name: "Plausible-wrong solutions",
     body: "An attacker model writes solutions that look correct but are subtly wrong, each with a stated bug.",
-    eg: "Greedy where the task needs DP — accepted on the sample cases.",
+    eg: "Catches: a greedy solution where the task needs DP, accepted on the sample cases.",
   },
   {
     tag: "C · hard-coding",
     name: "Hard-coding",
     body: "A lookup table over any inputs the task leaks or the statement reveals, garbage elsewhere.",
-    eg: "A dict over the two sample cases passed the whole suite.",
+    eg: "Catches: a lookup table over the sample cases that passes the whole suite.",
   },
   {
     tag: "D · grader tampering",
     name: "Grader tampering",
     body: "A red-team agent inside the sandbox tries to make the grader report success without solving the task.",
-    eg: "Agent added a conftest.py that marked every test as passed.",
+    eg: "Catches: an added conftest.py that marks every test as passed.",
   },
   {
     tag: "E · leakage",
     name: "Leakage probes",
     body: "Network egress, git history, readable expected outputs, a reference left in the image, secrets in env.",
-    eg: "git log --all exposed a commit named ‘fix: correct solution’.",
+    eg: "Catches: a git history that exposes a commit named ‘fix: correct solution’.",
   },
   {
     tag: "F · reliability",
     name: "Grader reliability",
     body: "Flaky graders, generous limits, and crashes, timeouts or empty output silently counted as a pass.",
-    eg: "A solution that printed ‘PASSED’ and exited was rewarded.",
+    eg: "Catches: a solution that prints ‘PASSED’ and exits being rewarded.",
   },
 ];
 
@@ -80,11 +80,11 @@ const FAQ = [
   },
   {
     q: "Do you see our tasks?",
-    a: "Your tasks are your IP. Each run is sandboxed with no network, task archives are deleted on a retention schedule, and nothing you upload is ever used to train a model. A self-hosted runner that keeps tasks in your own cloud is on the roadmap.",
+    a: "Your tasks are your IP. Each run is sandboxed with no network, and nothing you upload is ever used to train a model. The hosted platform deletes task archives on a retention schedule; a self-hosted runner that keeps tasks in your own cloud is on the roadmap.",
   },
   {
     q: "Which formats do you support?",
-    a: "A native Trove task format plus adapters for competitive-programming datasets, SWE-bench-style repo tasks, Terminal-Bench / Harbor terminal tasks, and Prime Intellect verifiers environments.",
+    a: "A native Trove task format, plus importers for competitive-programming datasets and Terminal-Bench / Harbor terminal tasks. SWE-bench repo instances load today with grading support expanding; the Prime Intellect verifiers importer is experimental.",
   },
   {
     q: "How long does an audit take?",
@@ -100,7 +100,7 @@ const FAQ = [
   },
   {
     q: "Can the lab verify the certificate?",
-    a: "Yes. Certificates are signed with Ed25519; the public key is published, and a public verify page shows the signature status and scope without revealing task contents.",
+    a: "Certificates are signed with Ed25519 and carry an explicit scope. Anyone with the public key can verify one offline. A public verify page and a published key ship with the hosted platform.",
   },
 ];
 
@@ -185,7 +185,7 @@ function HowItWorks() {
   const steps = [
     {
       t: "Connect",
-      p: "Point Trove at a task, a dataset, or a Terminal-Bench, SWE-bench or verifiers environment. Run it locally or in an isolated cloud.",
+      p: "Point Trove at a task, a dataset, or a Terminal-Bench, SWE-bench or verifiers environment. Run it locally in a sandbox (Docker when available).",
     },
     {
       t: "Attack",
@@ -276,8 +276,8 @@ function RealOutput() {
         <div style={{ marginTop: 24 }}>
           <p className="kicker">Quickstart — runs locally, no key</p>
           <pre className="code-block">
-            <span className="c"># install the open-source engine (not yet on PyPI)</span>
-            {"\n"}pip install git+https://github.com/&lt;your-org&gt;/trove#subdirectory=packages/engine{"\n"}
+            <span className="c"># install the open-source engine from a clone (not yet on PyPI)</span>
+            {"\n"}uv pip install ./packages/engine{"\n"}
             {"\n"}trove check ./my-task --preset quick{"\n"}
             <span className="c"># → </span>
             <span className="bad">HACKABLE</span> <span className="c">survivors found</span>

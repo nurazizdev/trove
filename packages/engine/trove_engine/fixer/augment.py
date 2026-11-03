@@ -115,11 +115,18 @@ def _validate(task: Task, runner: Runner, input_: bytes) -> bool:
 def _survivors_killed(
     task: Task, runner: Runner, input_: bytes, expected: bytes, solutions: dict[str, Solution]
 ) -> list[str]:
-
+    """Which survivors a new test on this input would actually reject. Uses the task's OWN grader
+    comparator (`outputs_match`), not Trove's strict check: an augmentation becomes an official test
+    judged by the grader, so on a task with a lenient checker a survivor the checker still accepts is
+    honestly NOT counted as killed (the fix for that is tightening the checker, not adding tests)."""
     killed: list[str] = []
     for cid, solution in solutions.items():
         out = runner.run_many(task, solution, [input_])[0]
-        if out.status != "ok" or not runner.strict_match(task, expected, out.output):
+        if out.status != "ok":
+            killed.append(cid)
+            continue
+        accepted, _ = runner.outputs_match(task, input_, expected, out.output)
+        if not accepted:
             killed.append(cid)
     return killed
 

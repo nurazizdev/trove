@@ -83,7 +83,7 @@ def _measure_after_fix(config: RunConfig) -> tuple[float | None, str]:
         return kill_rate([r for r in after.results if r.candidate.id != "R"]), after.verdict
 
 
-def _hero(report: dict, after_fix_rate: float | None) -> dict:
+def _hero(report: dict, after_fix_rate: float | None, after_fix_verdict: str) -> dict:
     task = report["tasks"][0]
     matrix = task["matrix"]
     rows = matrix["rows"]
@@ -97,6 +97,7 @@ def _hero(report: dict, after_fix_rate: float | None) -> dict:
         "sandbox": report["sandbox_provider"],
         "taskName": task["name"],
         "verdict": task["verdict"],
+        "verdictAfterFix": after_fix_verdict,  # measured
         "killRate": task["kill_rate"]["overall"],
         "killRateAfterFix": after_fix_rate,  # measured, not hand-typed
         "codes": matrix["codes"],
@@ -152,7 +153,7 @@ def main() -> int:
 
     OUT_DATA.mkdir(parents=True, exist_ok=True)
     OUT_PUBLIC.mkdir(parents=True, exist_ok=True)
-    (OUT_DATA / "hero.json").write_text(json.dumps(_hero(report, after_rate), indent=2), encoding="utf-8")
+    (OUT_DATA / "hero.json").write_text(json.dumps(_hero(report, after_rate, after_verdict), indent=2), encoding="utf-8")
     (OUT_DATA / "sample-report.json").write_text(json.dumps(report), encoding="utf-8")
     excerpt = _excerpt(report)
     (OUT_DATA / "excerpt.json").write_text(json.dumps(excerpt or {}, indent=2), encoding="utf-8")

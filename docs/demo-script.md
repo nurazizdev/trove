@@ -27,14 +27,16 @@ opinion: the wrong solution that passed, and the input that exposes it.
 
 **3. Fix it (45s).**
 ```bash
-pnpm trove fix examples/demo/count-greater --apply --unsafe-local
+pnpm trove fix examples/demo/count-greater --apply --unsafe-local --out .cache/fixed-demo
 ```
 Trove shrinks the counterexample, writes the minimal set of new tests (greedy set cover), applies
-them, and re-audits. Watch the kill rate go **75% → 100%** and the verdict flip **HACKABLE → SOLID**.
+them **to a copy** (`--out`, so the committed demo stays clean), and re-audits. Watch the kill rate
+go **75% → 100%** and the verdict flip **HACKABLE → SOLID**.
 
 **4. Certify it (30s).**
 ```bash
-pnpm trove certify trove-report/report.json --out cert.json
+pnpm trove check .cache/fixed-demo --out .cache/fixed-report   # re-audit the fixed copy → SOLID
+pnpm trove certify .cache/fixed-report/report.json --out cert.json
 ```
 A signed Ed25519 certificate with an explicit scope ("tested: …; not tested: …"). Show that tampering
 with the payload breaks verification, and that the scope honestly records local-mode limits.

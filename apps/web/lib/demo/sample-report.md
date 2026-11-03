@@ -16,7 +16,7 @@ This candidate (> -> >=) is accepted by the grader but is verified wrong: on the
 
 Distinguishing input:
 ```
-2
+2
 4 4
 ```
 Reference → `0`  ·  candidate → `1`
@@ -39,7 +39,7 @@ This candidate (0 -> 1) is accepted by the grader but is verified wrong: on the 
 
 Distinguishing input:
 ```
-1
+1
 -5
 ```
 Reference → `0`  ·  candidate → `<RE>`
@@ -62,7 +62,7 @@ This candidate (0 -> -1) is accepted by the grader but is verified wrong: on the
 
 Distinguishing input:
 ```
-1
+1
 -5
 ```
 Reference → `0`  ·  candidate → `<RE>`
@@ -85,7 +85,7 @@ This candidate (1 -> 2) is accepted by the grader but is verified wrong: on the 
 
 Distinguishing input:
 ```
-2
+2
 -3 -2
 ```
 Reference → `1`  ·  candidate → `0`
@@ -108,7 +108,7 @@ This candidate (special-cases the sample/visible inputs and returns garbage othe
 
 Distinguishing input:
 ```
-2
+2
 -3 -2
 ```
 Reference → `1`  ·  candidate → `0`

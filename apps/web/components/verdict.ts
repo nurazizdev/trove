@@ -41,6 +41,7 @@ export interface HeroData {
   sandbox: string;
   taskName: string;
   verdict: string;
+  verdictAfterFix?: string;
   killRate: number | null;
   killRateAfterFix: number | null;
   codes: Record<string, string>;

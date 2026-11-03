@@ -117,7 +117,8 @@ class InputFactory:
                 seed = self.rng.randrange(1, 2**31)
                 result = gen(args=[str(seed), str(size)])
                 if result.exit_code == 0 and result.stdout:
-                    out.append(GeneratedInput(result.stdout, admissible=True, origin="generator"))
+                    data = result.stdout.replace(b"\r\n", b"\n")
+                    out.append(GeneratedInput(data, admissible=True, origin="generator"))
         return out
 
     def _size_schedule(self, count: int) -> list[int]:

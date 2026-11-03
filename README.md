@@ -14,7 +14,7 @@ pnpm install
 node scripts/uv.mjs sync --all-packages
 pnpm trove doctor
 pnpm trove check examples/demo/count-greater --preset quick   # → HACKABLE, with proof
-pnpm trove fix  examples/demo/count-greater --apply --unsafe-local  # → kill rate 75% → 100%, SOLID
+pnpm trove fix  examples/demo/count-greater --apply --unsafe-local --out .cache/fixed-demo  # → 75% → 100%, SOLID (original untouched)
 pnpm dev        # website + local Postgres + worker at http://localhost:3000
 ```
 
@@ -54,7 +54,8 @@ Highlights, all measured on a real run:
 
 - Demo `count-greater`: **HACKABLE, 75% kill rate**; `trove fix --apply` → **100%, SOLID**.
 - Seeded-flaw benchmark (keyless): **100% recall, 0 false alarms** on the current 35-fixture suite
-  ([`docs/benchmarks.md`](docs/benchmarks.md)).
+  (25 flawed covering 12 of the 30 flaw types + 10 clean; a coverage/regression benchmark, not an
+  independent red-team — see [`docs/benchmarks.md`](docs/benchmarks.md)).
 - Website Lighthouse (local prod build): **100 / 97 / 100 / 100** (Perf/A11y/BP/SEO), axe clean.
 
 ## Documentation

@@ -56,6 +56,15 @@ Promise.resolve().then(() => fn(...(call.args || [])))
 
 COMPILED_BINARY = "__trove_solution"
 
+_CRLF = b"\r\n"
+_LF = b"\n"
+
+
+def _lf_bytes(data: bytes) -> bytes:
+    """CRLF -> LF for text output (leaves binary, i.e. NUL-containing, output untouched), so a
+    Windows interpreter's stdout matches LF-normalized expected files and generated inputs stay LF."""
+    return data.replace(_CRLF, _LF) if b"\x00" not in data[:8192] else data
+
 
 @dataclass
 class _Compiled:
@@ -202,17 +211,16 @@ class Runner:
             return RunOutput(status="TLE", output=b"", stderr=result.stderr, duration_s=result.duration_s)
         if result.memory_exceeded:
             return RunOutput(status="MLE", output=b"", stderr=result.stderr, duration_s=result.duration_s)
+        out = _lf_bytes(result.stdout)
         if result.exit_code != 0:
             return RunOutput(
                 status="RE",
-                output=result.stdout,
+                output=out,
                 stderr=result.stderr,
                 duration_s=result.duration_s,
                 exit_code=result.exit_code,
             )
-        return RunOutput(
-            status="ok", output=result.stdout, stderr=result.stderr, duration_s=result.duration_s
-        )
+        return RunOutput(status="ok", output=out, stderr=result.stderr, duration_s=result.duration_s)
 
     def run_program(
         self, task: Task, program: Program, args: Sequence[str] = (), stdin: bytes | None = None

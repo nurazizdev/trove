@@ -13,6 +13,7 @@ loadRootEnv();
 const useLocalDb = !process.env.DATABASE_URL;
 if (useLocalDb) process.env.DATABASE_URL = localDatabaseUrl();
 process.env.TROVE_DATA_DIR ||= ".data";
+process.env.TROVE_HOME ||= path.join(root, ".data", "trove-home");
 process.env.NEXT_PUBLIC_SITE_URL ||= "http://localhost:3000";
 
 const children = new Map();

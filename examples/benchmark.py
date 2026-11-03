@@ -443,10 +443,13 @@ def _write_docs(path: Path, report: dict[str, Any]) -> None:
     lines.append("")
     lines.append(
         "The fix gate measures `trove fix --apply` raising the kill rate to 100%. Shortfalls are "
-        "expected on **checker-flaw** fixtures: test augmentation adds new inputs, but a lenient "
-        "custom checker still accepts a wrong-but-within-tolerance output on every input, so the "
-        "real fix is tightening the checker, not adding tests. Trove reports those findings (attack "
-        "class G) and does not pretend a test augmentation closes them."
+        "expected on **checker-flaw** fixtures. The fixer decides which survivors a new test would "
+        "kill using the task's OWN grader comparator, not Trove's strict check, so it never "
+        "overstates. On a lenient custom checker (e.g. an absurd float tolerance), a "
+        "wrong-but-within-tolerance output is accepted on every input, so no added test can reject "
+        "those survivors — the fix set kills the ones it genuinely can and stops short of 100%. The "
+        "real fix is tightening the checker, which Trove reports as an attack-class-G finding; it "
+        "does not pretend a test augmentation closes a checker weakness."
     )
     lines.append("")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

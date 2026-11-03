@@ -64,9 +64,10 @@ EvolveCoder, CodeContests+, HardTests) validate the problem and are build-on-top
 ## Traction
 
 **None yet.** The product is pre-launch: a working open-source engine and CLI, a VC-ready site, a
-sample report and certificate from real runs, and a seeded-flaw benchmark (100% keyless recall, 0
-false alarms on the current fixture suite). No customers, revenue, logos, or usage to report, and
-none are claimed anywhere.
+sample report and certificate from real runs, and a seeded-flaw benchmark (100% keyless recall and 0
+false alarms on the current suite, which covers 12 of the 30 flaw types — a coverage benchmark, not
+an independent red-team). No customers, revenue, logos, or usage to report, and none are claimed
+anywhere.
 
 ## Team
 

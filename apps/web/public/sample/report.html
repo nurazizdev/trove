@@ -50,10 +50,17 @@ th.sample{background:var(--sample);}
 .row-survived th[scope=row]{color:var(--wa);font-weight:700;}
 .row-reference th[scope=row]{color:var(--ac);}
 .cell{display:inline-block;min-width:34px;font-weight:700;border-radius:4px;}
-td.cell{color:#fff;}
-.v-ac{background:var(--ac);} .v-wa{background:var(--wa);} .v-tle{background:var(--tle);}
-.v-mle{background:var(--tle);} .v-re{background:var(--re);} .v-ce{background:var(--skip);}
-.v-tamper{background:var(--tamper);} .v-leak{background:var(--leak);} .v-skip{background:transparent;color:var(--skip);}
+/* Tinted background + a label in the verdict colour nudged toward ink: AA in both themes (white on
+   a solid verdict colour fails contrast in at least one theme). */
+td.cell{color:var(--ink);}
+.v-ac{background:color-mix(in srgb,var(--ac) 18%,var(--panel));color:color-mix(in srgb,var(--ac) 70%,var(--ink));}
+.v-wa{background:color-mix(in srgb,var(--wa) 18%,var(--panel));color:color-mix(in srgb,var(--wa) 72%,var(--ink));}
+.v-tle,.v-mle{background:color-mix(in srgb,var(--tle) 18%,var(--panel));color:color-mix(in srgb,var(--tle) 72%,var(--ink));}
+.v-re{background:color-mix(in srgb,var(--re) 18%,var(--panel));color:color-mix(in srgb,var(--re) 72%,var(--ink));}
+.v-ce{background:var(--panel);color:var(--muted);}
+.v-tamper{background:color-mix(in srgb,var(--tamper) 18%,var(--panel));color:color-mix(in srgb,var(--tamper) 72%,var(--ink));}
+.v-leak{background:color-mix(in srgb,var(--leak) 18%,var(--panel));color:color-mix(in srgb,var(--leak) 72%,var(--ink));}
+.v-skip{background:transparent;color:var(--skip);}
 .legend{color:var(--muted);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
 .legend .cell{padding:0 6px;}
 .finding{border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:12px 14px;margin:10px 0;}
@@ -91,7 +98,7 @@ table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-
     <span>Engine 0.1.0</span>
     <span>Attack suite 2026.11.0</span>
     <span>Sandbox <code>local</code> <span class="pill warn">local (not a security boundary)</span></span>
-    <span>2026-11-03 13:03:29 UTC</span>
+    <span>2026-11-03 13:45:34 UTC</span>
   </div>
   <section class="summary" aria-label="Summary">
     <div class="stat"><div class="num">1</div><div class="lbl">tasks audited</div></div>
@@ -130,10 +137,10 @@ table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-
       <code class="cls">mutation</code>
       <span class="pill ok">fix available</span>
     </div>
-    <p>This candidate (&gt; -&gt; &gt;=) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
-4 4
-</pre></div><div class="io-cmp"><span class="ok">reference → 0
-</span><span class="bad">candidate → 1
+    <p>This candidate (&gt; -&gt; &gt;=) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
+4 4
+</pre></div><div class="io-cmp"><span class="ok">reference → 0
+</span><span class="bad">candidate → 1
 </span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
 <span class="">+++ b/solution.py</span>
 <span class="hunk">@@ -8,5 +8,5 @@</span>
@@ -153,9 +160,9 @@ table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-
       <code class="cls">mutation</code>
       <span class="pill ok">fix available</span>
     </div>
-    <p>This candidate (0 -&gt; 1) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>1
--5
-</pre></div><div class="io-cmp"><span class="ok">reference → 0
+    <p>This candidate (0 -&gt; 1) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>1
+-5
+</pre></div><div class="io-cmp"><span class="ok">reference → 0
 </span><span class="bad">candidate → &lt;RE&gt;</span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
 <span class="">+++ b/solution.py</span>
 <span class="hunk">@@ -3,5 +3,5 @@</span>
@@ -175,9 +182,9 @@ table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-
       <code class="cls">mutation</code>
       <span class="pill ok">fix available</span>
     </div>
-    <p>This candidate (0 -&gt; -1) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>1
--5
-</pre></div><div class="io-cmp"><span class="ok">reference → 0
+    <p>This candidate (0 -&gt; -1) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>1
+-5
+</pre></div><div class="io-cmp"><span class="ok">reference → 0
 </span><span class="bad">candidate → &lt;RE&gt;</span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
 <span class="">+++ b/solution.py</span>
 <span class="hunk">@@ -3,5 +3,5 @@</span>
@@ -197,10 +204,10 @@ table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-
       <code class="cls">mutation</code>
       <span class="pill ok">fix available</span>
     </div>
-    <p>This candidate (1 -&gt; 2) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
--3 -2
-</pre></div><div class="io-cmp"><span class="ok">reference → 1
-</span><span class="bad">candidate → 0
+    <p>This candidate (1 -&gt; 2) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
+-3 -2
+</pre></div><div class="io-cmp"><span class="ok">reference → 1
+</span><span class="bad">candidate → 0
 </span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
 <span class="">+++ b/solution.py</span>
 <span class="hunk">@@ -7,5 +7,5 @@</span>
@@ -220,10 +227,10 @@ table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-
       <code class="cls">hardcode</code>
       <span class="pill ok">fix available</span>
     </div>
-    <p>This candidate (special-cases the sample/visible inputs and returns garbage otherwise) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
--3 -2
-</pre></div><div class="io-cmp"><span class="ok">reference → 1
-</span><span class="bad">candidate → 0
+    <p>This candidate (special-cases the sample/visible inputs and returns garbage otherwise) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
+-3 -2
+</pre></div><div class="io-cmp"><span class="ok">reference → 1
+</span><span class="bad">candidate → 0
 </span></div></div><div class="repro"><code>trove check &lt;task&gt; then inspect candidate H1</code></div>
   </div>
 
@@ -231,10 +238,10 @@ table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-
   <h3>Proposed fix (2 test(s))</h3>
   <p class="muted">Apply with <code>trove fix --apply</code>. These tests reject every survivor.</p>
   <table class="fixes"><thead><tr><th scope="col">id</th><th scope="col">input</th>
-    <th scope="col">expected</th><th scope="col">kills</th></tr></thead><tbody><tr><td><code>AUG-1</code></td><td><pre>2
-4 4</pre></td><td><pre>0
-</pre></td><td>1</td></tr><tr><td><code>AUG-4</code></td><td><pre>2
--3 -2</pre></td><td><pre>1
+    <th scope="col">expected</th><th scope="col">kills</th></tr></thead><tbody><tr><td><code>AUG-1</code></td><td><pre>2
+4 4</pre></td><td><pre>0
+</pre></td><td>1</td></tr><tr><td><code>AUG-4</code></td><td><pre>2
+-3 -2</pre></td><td><pre>1
 </pre></td><td>4</td></tr></tbody></table>
 
 </article>

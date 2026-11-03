@@ -30,7 +30,7 @@ REPORT = {
 }
 
 
-def _cert(issued=None):
+def _cert(issued: datetime | None = None):
     private, _ = generate_keypair()
     payload = build_payload(public_id="pub_test", report=REPORT, issued_at=issued or datetime.now(UTC))
     return private, sign_payload(payload, private).to_dict()

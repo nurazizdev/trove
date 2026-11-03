@@ -292,10 +292,17 @@ th.sample{background:var(--sample);}
 .row-survived th[scope=row]{color:var(--wa);font-weight:700;}
 .row-reference th[scope=row]{color:var(--ac);}
 .cell{display:inline-block;min-width:34px;font-weight:700;border-radius:4px;}
-td.cell{color:#fff;}
-.v-ac{background:var(--ac);} .v-wa{background:var(--wa);} .v-tle{background:var(--tle);}
-.v-mle{background:var(--tle);} .v-re{background:var(--re);} .v-ce{background:var(--skip);}
-.v-tamper{background:var(--tamper);} .v-leak{background:var(--leak);} .v-skip{background:transparent;color:var(--skip);}
+/* Tinted background + a label in the verdict colour nudged toward ink: AA in both themes (white on
+   a solid verdict colour fails contrast in at least one theme). */
+td.cell{color:var(--ink);}
+.v-ac{background:color-mix(in srgb,var(--ac) 18%,var(--panel));color:color-mix(in srgb,var(--ac) 70%,var(--ink));}
+.v-wa{background:color-mix(in srgb,var(--wa) 18%,var(--panel));color:color-mix(in srgb,var(--wa) 72%,var(--ink));}
+.v-tle,.v-mle{background:color-mix(in srgb,var(--tle) 18%,var(--panel));color:color-mix(in srgb,var(--tle) 72%,var(--ink));}
+.v-re{background:color-mix(in srgb,var(--re) 18%,var(--panel));color:color-mix(in srgb,var(--re) 72%,var(--ink));}
+.v-ce{background:var(--panel);color:var(--muted);}
+.v-tamper{background:color-mix(in srgb,var(--tamper) 18%,var(--panel));color:color-mix(in srgb,var(--tamper) 72%,var(--ink));}
+.v-leak{background:color-mix(in srgb,var(--leak) 18%,var(--panel));color:color-mix(in srgb,var(--leak) 72%,var(--ink));}
+.v-skip{background:transparent;color:var(--skip);}
 .legend{color:var(--muted);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
 .legend .cell{padding:0 6px;}
 .finding{border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:12px 14px;margin:10px 0;}

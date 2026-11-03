@@ -9,7 +9,8 @@ export default function DocsIndex() {
       <h1 style={{ fontSize: 32 }}>Quickstart</h1>
       <p>Trove runs fully locally with no accounts and no API keys. The non-LLM attacks need no model.</p>
       <h2>Install</h2>
-      <pre><code>pip install trove-integrity{"\n"}trove doctor</code></pre>
+      <p>Not yet on PyPI — install from a clone of the repository:</p>
+      <pre><code>uv pip install ./packages/engine{"\n"}trove doctor</code></pre>
       <p><code>trove doctor</code> checks your Python, toolchains, Docker, the sandbox provider and any API keys.</p>
       <h2>Audit a task</h2>
       <pre><code>{`trove check ./my-task --preset quick

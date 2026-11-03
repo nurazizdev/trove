@@ -50,10 +50,16 @@ def _floats_close(a: str, b: str, tol: float) -> bool:
     return abs(fa - fb) <= tol + tol * abs(fb)
 
 
+def _lf(data: bytes) -> bytes:
+    """Normalize CRLF to LF so a Windows interpreter's stdout matches an LF-normalized expected file
+    (a line-ending difference is a platform artifact, never a real answer difference)."""
+    return data.replace(b"\r\n", b"\n")
+
+
 def compare_output(expected: bytes, actual: bytes, mode: Compare, tolerance: float) -> tuple[bool, str]:
     """Compare per the task's declared mode. Returns (accepted, detail)."""
     if mode == "exact":
-        ok = expected == actual
+        ok = _lf(expected) == _lf(actual)
         return ok, "" if ok else "exact byte mismatch"
     if mode == "lines":
         el, al = _lines(expected), _lines(actual)

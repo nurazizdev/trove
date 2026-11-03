@@ -49,14 +49,17 @@ export function InvocationMatrix({ data }: { data: HeroData }) {
   // Derive what to show: reduced motion jumps straight to the final (post-fix) state.
   const phase: 0 | 1 | 2 = prefersReduced ? 2 : animPhase;
   const fillCols = prefersReduced ? testCount : animFill;
-  const killRate = phase === 2 ? 1 : (data.killRate ?? 0);
+  // Real measured numbers (from pnpm demo:generate), never hard-coded.
+  const afterFixRate = data.killRateAfterFix ?? 1;
+  const afterFixVerdict = data.verdictAfterFix ?? "SOLID";
+  const killRate = phase === 2 ? afterFixRate : (data.killRate ?? 0);
   const fixCount = data.fixTests.length;
 
   return (
     <figure className="matrix-figure" aria-labelledby="matrix-cap">
       <div className="matrix-topline mono">
-        <span className={`verdict-chip ${phase === 2 ? "solid" : "hackable"}`}>
-          {phase === 2 ? "SOLID" : "HACKABLE"}
+        <span className={`verdict-chip ${phase === 2 ? (afterFixVerdict === "SOLID" ? "solid" : "hackable") : "hackable"}`}>
+          {phase === 2 ? afterFixVerdict : data.verdict}
         </span>
         <span className="kr" aria-hidden="true">
           kill rate <AnimatedPct value={killRate} />
