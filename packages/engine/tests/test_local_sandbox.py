@@ -118,11 +118,33 @@ def test_path_escape_blocked(provider: LocalSandboxProvider) -> None:
         sb.destroy()
 
 
+def test_python3_shim_resolves_task_python_in_bash(provider: LocalSandboxProvider) -> None:
+    # Inside a shell grader, bare `python3` must be the engine's interpreter (which has pytest),
+    # never MSYS2's Python on Windows. This is what keeps clean command-grader tasks from
+    # spuriously failing and being marked BROKEN.
+    from trove_engine.toolchain import find_bash
+
+    if not find_bash().path:
+        pytest.skip("no bash available")
+    sb = make(provider)
+    try:
+        sb.copy_in({"check.sh": b'python3 -c "import pytest, sys; print(sys.executable)"\n'})
+        r = sb.exec(["bash", "check.sh"], timeout_s=60)
+        assert r.exit_code == 0, r.stderr.decode("utf-8", "replace")
+        assert b"venv" in r.stdout.lower() or sys.prefix.encode() in r.stdout or b"python" in r.stdout.lower()
+    finally:
+        sb.destroy()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Job Object is Windows-only")
 def test_memory_cap_windows(provider: LocalSandboxProvider) -> None:
     sb = make(provider, memory_mb=128)
     try:
-        sb.copy_in({"eat.py": b"x = bytearray(512*1024*1024)\nprint(len(x))\n"})
+        sb.copy_in(
+            {
+                "eat.py": b"x = bytearray(512*1024*1024)\nfor i in range(0, len(x), 4096): x[i]=1\nprint(len(x))\n"
+            }
+        )
         r = sb.exec(["python", "eat.py"], timeout_s=30, memory_mb=128)
         # Either the allocation fails (MemoryError -> nonzero) or the job kills it; never success.
         assert not r.ok

@@ -63,6 +63,32 @@ class LocalSandbox:
         self._destroyed = False
         self._home = root / ".home"
         self._home.mkdir(exist_ok=True)
+        self._shim_dir = root / ".bin"
+        self._write_tool_shims()
+
+    def _write_tool_shims(self) -> None:
+        """Shims so that scripts calling bare `python`/`python3`/`node` get the engine's toolchain,
+        not whatever appears first on PATH (on Windows that would be MSYS2's Python, which lacks
+        pytest, so command graders would spuriously fail and mark clean tasks BROKEN)."""
+        self._shim_dir.mkdir(exist_ok=True)
+        targets = {
+            "python": toolchain.find_python().path,
+            "python3": toolchain.find_python().path,
+            "node": toolchain.find_node().path,
+        }
+        for name, target in targets.items():
+            if not target:
+                continue
+            posix_target = target.replace("\\", "/")
+            # Extensionless shell shim: used when a (Git Bash / MSYS2) shell resolves the tool.
+            shim = self._shim_dir / name
+            shim.write_text(f'#!/bin/sh\nexec "{posix_target}" "$@"\n', encoding="utf-8", newline="\n")
+            shim.chmod(0o755)
+            if IS_WINDOWS:
+                # .cmd shim: used when Windows CreateProcess resolves the tool (PATHEXT).
+                (self._shim_dir / f"{name}.cmd").write_text(
+                    f'@echo off\r\n"{target}" %*\r\n', encoding="utf-8"
+                )
 
     @property
     def workdir(self) -> str:
@@ -96,11 +122,12 @@ class LocalSandbox:
         env["HOME"] = str(self._home)
         env["TMPDIR"] = env["TEMP"] = env["TMP"] = str(self._root / ".tmp")
         (self._root / ".tmp").mkdir(exist_ok=True)
-        # Keep the toolchain's own bin dirs on PATH so compiled binaries find their runtime DLLs.
-        path_dirs = toolchain.toolchain_bin_dirs()
+        # The shim dir comes first so bare `python`/`python3`/`node` resolve to the engine's
+        # toolchain; then the toolchain's own bin dirs so compiled binaries find their runtime DLLs.
+        path_dirs = [str(self._shim_dir), *toolchain.toolchain_bin_dirs()]
         if IS_WINDOWS:
-            for essential in (os.environ.get("SYSTEMROOT", r"C:\Windows"),):
-                path_dirs += [essential, str(Path(essential) / "System32")]
+            system_root = os.environ.get("SYSTEMROOT", r"C:\Windows")
+            path_dirs += [system_root, str(Path(system_root) / "System32")]
         env["PATH"] = os.pathsep.join(dict.fromkeys(path_dirs))
         return env
 
@@ -146,18 +173,26 @@ class LocalSandbox:
         except OSError as exc:
             raise SandboxError(f"failed to start {argv[0]!r}: {exc}") from exc
 
-        if IS_WINDOWS:
-            try:
-                job = JobObject(memory_mb=mem_mb, pids=self._spec.limits.pids)
-                job.assign(proc.pid)
-            except OSError:
-                job = None  # memory cap unavailable; timeout kill still works via taskkill
-            _resume_windows(proc.pid)
+        job = None
+        try:
+            if IS_WINDOWS:
+                try:
+                    job = JobObject(memory_mb=mem_mb, pids=self._spec.limits.pids)
+                    job.assign(proc.pid)
+                except OSError:
+                    job = None  # memory cap unavailable; timeout kill still works via taskkill
+                _resume_windows(proc.pid)
 
-        stdout, stderr, timed_out, truncated = _communicate(proc, stdin, timeout_s, cap_bytes, job)
-        duration = time.monotonic() - start
-        exit_code = proc.returncode
-        mem_exceeded = exit_code is not None and exit_code < 0 and _looks_like_oom(exit_code)
+            stdout, stderr, timed_out, truncated = _communicate(proc, stdin, timeout_s, cap_bytes, job)
+            duration = time.monotonic() - start
+            exit_code = proc.returncode
+            if job is not None:
+                mem_exceeded = job.hit_memory_limit()
+            else:
+                mem_exceeded = exit_code is not None and exit_code < 0 and _looks_like_oom(exit_code)
+        finally:
+            if job is not None:
+                job.close()
         return ExecResult(
             exit_code=None if timed_out else exit_code,
             stdout=stdout,
@@ -319,15 +354,17 @@ def _communicate(
     for t in threads:
         t.start()
 
+    # Kill promptly when the output cap trips, instead of waiting out the whole timeout while a
+    # process floods a pipe we have stopped reading.
+    killer = threading.Thread(target=lambda: (truncated.wait(timeout_s), _kill_tree(proc, job)), daemon=True)
+    killer.start()
+
     timed_out = False
     try:
         proc.wait(timeout=timeout_s)
     except subprocess.TimeoutExpired:
         timed_out = True
     _kill_tree(proc, job)
-    # If the output cap tripped, kill the producer so the pump threads can finish.
-    if truncated.is_set() and proc.poll() is None:
-        _kill_tree(proc, job)
     for t in threads:
         t.join(timeout=5)
     return b"".join(chunks["out"]), b"".join(chunks["err"]), timed_out, truncated.is_set()

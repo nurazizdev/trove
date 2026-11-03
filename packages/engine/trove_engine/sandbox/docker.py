@@ -15,12 +15,11 @@ from __future__ import annotations
 import json
 import subprocess
 import tarfile
-import tempfile
 import time
 import uuid
 from collections.abc import Mapping, Sequence
 from io import BytesIO
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 from trove_engine import toolchain
 from trove_engine.sandbox.base import (
@@ -35,10 +34,14 @@ from trove_engine.sandbox.base import (
 BASE_IMAGE = "trove/sandbox:base"
 # A small image with python3, g++, node and bash. Built on demand from this Dockerfile text so the
 # engine never depends on pulling a specific tag the founder has not chosen.
+# Debian bookworm's `nodejs` is v18, too old for `node solution.ts` type-stripping. The base
+# image pulls Node 22 from NodeSource so JS and TS tasks behave like the local Node 24 toolchain.
 BASE_DOCKERFILE = """
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \\
-      python3 python3-pip g++ nodejs git ca-certificates coreutils \\
+      python3 python3-pip python3-pytest g++ git curl ca-certificates coreutils \\
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \\
+    && apt-get install -y --no-install-recommends nodejs \\
     && rm -rf /var/lib/apt/lists/* \\
     && useradd --create-home --uid 1000 trove
 ENV PYTHONIOENCODING=utf-8 PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0
@@ -112,9 +115,15 @@ class DockerSandbox:
                 tar.addfile(info, BytesIO(content))
         buf.seek(0)
         self._exec_raw(["mkdir", "-p", str(base)], timeout=30)
-        result = _run_docker(["cp", "-", f"{self._container}:{base}"], timeout=120, stdin=buf.getvalue())
+        # `docker cp` cannot write into a tmpfs mount, and /workspace is a tmpfs; stream the tar
+        # through `tar -x` inside the container instead.
+        result = _run_docker(
+            ["exec", "-i", "-u", "1000:1000", self._container, "tar", "-xf", "-", "-C", str(base)],
+            timeout=120,
+            stdin=buf.getvalue(),
+        )
         if result.returncode != 0:
-            raise SandboxError(f"docker cp failed: {result.stderr.decode('utf-8', 'replace')}")
+            raise SandboxError(f"copy_in failed: {result.stderr.decode('utf-8', 'replace')}")
 
     def _exec_raw(self, argv: Sequence[str], *, timeout: float) -> subprocess.CompletedProcess[bytes]:
         return _run_docker(["exec", self._container, *[str(a) for a in argv]], timeout=timeout)
@@ -151,14 +160,16 @@ class DockerSandbox:
         start = time.monotonic()
         try:
             proc = _run_docker(docker_args, timeout=timeout_s + 10, stdin=stdin)
-            timed_out = proc.returncode == 137  # SIGKILL from `timeout`
             raw_out, raw_err, code = proc.stdout, proc.stderr, proc.returncode
         except subprocess.TimeoutExpired as exc:
-            timed_out = True
             raw_out = bytes(exc.stdout or b"")
             raw_err = bytes(exc.stderr or b"")
             code = None
         duration = time.monotonic() - start
+        # Distinguish TLE from MLE by the wall clock: `timeout` and a SIGKILLed OOM both surface as
+        # 137, so elapsed time near the limit is the only reliable timeout signal.
+        timed_out = code is None or (code == 137 and duration >= timeout_s)
+        mem_exceeded = code == 137 and not timed_out
         truncated = len(raw_out) > cap_bytes or len(raw_err) > cap_bytes
         return ExecResult(
             exit_code=None if timed_out else code,
@@ -166,26 +177,21 @@ class DockerSandbox:
             stderr=raw_err[:cap_bytes],
             duration_s=duration,
             timed_out=timed_out,
-            memory_exceeded=code == 137 and not timed_out,
+            memory_exceeded=mem_exceeded,
             output_truncated=truncated,
             argv=tuple(argv),
         )
 
     def copy_out(self, path: str) -> bytes:
         rel = self._safe_rel(path)
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp) / "out.tar"
-            result = _run_docker(
-                ["cp", f"{self._container}:/workspace/{rel}", str(Path(tmp) / rel.name)],
-                timeout=120,
-            )
-            if result.returncode != 0:
-                raise FileNotFoundError(path)
-            local = Path(tmp) / rel.name
-            if local.is_file():
-                return local.read_bytes()
-            del dest
+        # `docker cp` cannot read from a tmpfs mount, so stream the single file out with `cat`.
+        result = _run_docker(
+            ["exec", self._container, "cat", f"/workspace/{rel}"],
+            timeout=120,
+        )
+        if result.returncode != 0:
             raise FileNotFoundError(path)
+        return result.stdout
 
     def snapshot(self, under: str = ".", *, max_bytes: int = 64 * 1024 * 1024) -> dict[str, bytes]:
         rel = self._safe_rel(under)

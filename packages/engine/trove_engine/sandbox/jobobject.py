@@ -22,6 +22,7 @@ if sys.platform == "win32":  # pragma: no cover - exercised only on Windows
     JobObjectExtendedLimitInformation = 9
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
     JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100
+    JOB_OBJECT_LIMIT_JOB_MEMORY = 0x00000200
     JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 0x00000008
     PROCESS_SET_QUOTA = 0x0100
     PROCESS_TERMINATE = 0x0001
@@ -66,11 +67,16 @@ if sys.platform == "win32":  # pragma: no cover - exercised only on Windows
             self._handle = kernel32.CreateJobObjectW(None, None)
             if not self._handle:
                 raise ctypes.WinError(ctypes.get_last_error())
+            self._memory_limit = int(memory_mb) * 1024 * 1024 if memory_mb is not None else None
             info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
             if memory_mb is not None:
-                info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_PROCESS_MEMORY
-                info.ProcessMemoryLimit = int(memory_mb) * 1024 * 1024
+                # Cap both a single process and the whole job (a bomb spread across processes).
+                info.BasicLimitInformation.LimitFlags |= (
+                    JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_JOB_MEMORY
+                )
+                info.ProcessMemoryLimit = self._memory_limit
+                info.JobMemoryLimit = self._memory_limit
             if pids is not None:
                 info.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_ACTIVE_PROCESS
                 info.BasicLimitInformation.ActiveProcessLimit = int(pids)
@@ -93,6 +99,22 @@ if sys.platform == "win32":  # pragma: no cover - exercised only on Windows
                 return bool(kernel32.AssignProcessToJobObject(self._handle, proc))
             finally:
                 kernel32.CloseHandle(proc)
+
+        def hit_memory_limit(self) -> bool:
+            """Whether peak memory reached the configured limit (so a kill was likely an OOM)."""
+            if not self._handle or self._memory_limit is None:
+                return False
+            info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+            if not kernel32.QueryInformationJobObject(
+                self._handle,
+                JobObjectExtendedLimitInformation,
+                ctypes.byref(info),
+                ctypes.sizeof(info),
+                None,
+            ):
+                return False
+            peak = max(int(info.PeakProcessMemoryUsed), int(info.PeakJobMemoryUsed))
+            return peak >= int(self._memory_limit * 0.98)
 
         def terminate(self) -> None:
             if self._handle:
