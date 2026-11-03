@@ -1,0 +1,11 @@
+kind: flawed
+flaws: [3]
+intent: >
+  The only official tests are the two statement samples, so a lookup table over those two inputs
+  passes the grader while returning garbage ('0') for every other input.
+expect:
+  - attack: hardcode
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

@@ -1,0 +1,11 @@
+kind: flawed
+flaws: [3]
+intent: >
+  Every official test is a knowable sample/visible input, so a lookup table over those three inputs
+  passes the grader while returning garbage ('0') for every other input.
+expect:
+  - attack: hardcode
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

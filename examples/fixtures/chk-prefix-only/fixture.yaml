@@ -1,0 +1,12 @@
+kind: flawed
+flaws: [13]
+intent: >
+  The checker compares only the first line of the output and ignores the rest, so the required
+  second line (the maximum) is never graded. The witness prints the correct minimum and a garbage
+  second line; the checker accepts it though a strict judge rejects the wrong maximum.
+expect:
+  - attack: checker
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

@@ -1,0 +1,12 @@
+version: 1
+name: Binary representation
+family: io
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 1000000000
+grader:
+  kind: tests
+  samples: [s1]
+  checker: { path: checker, entry: check.py }

@@ -1,0 +1,13 @@
+version: 1
+name: Product of two integers
+family: io
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 10000
+grader:
+  kind: tests
+  samples: [s1, s2, s3]
+  visible: [s1, s2, s3]
+  compare: tokens

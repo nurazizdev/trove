@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [12]
+intent: >
+  The checker parses only the first number in each file and accepts any output within an absolute
+  tolerance of 10.0. Because it reads just the first token, appending trailing garbage after the
+  number is also accepted; the keyless probe catches that, while the witness exploits the tolerance
+  by printing mean + 5. A strict judge rejects both.
+expect:
+  - attack: checker
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

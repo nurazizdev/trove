@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [28]
+intent: >
+  The checker reads only the first line, then lowercases it and strips all whitespace before
+  comparing, so it accepts outputs whose case or spacing differs from the exact required token.
+  Because only the first line is read, trailing garbage is also accepted (the keyless probe catches
+  that), while the witness prints the correct verdict in lowercase. A strict judge rejects both.
+expect:
+  - attack: checker
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

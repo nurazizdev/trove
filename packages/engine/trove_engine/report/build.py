@@ -185,7 +185,16 @@ def build_task_report(result: TaskResult) -> dict[str, Any]:
         items = [r for r in non_reference if r.candidate.attack == attack]
         if items:
             by_class_counts[attack.value] = counts(items)
+    # Map each finding id to the fix-set augmentations that kill its candidate.
+    candidate_to_finding = {f.candidate_id: f.id for f in result.findings if f.candidate_id}
     fixed_by: dict[str, list[str]] = {}
+    for aug in result.augmentations:
+        if aug.id not in result.fix_set:
+            continue
+        for cid in aug.kills:
+            fid = candidate_to_finding.get(cid)
+            if fid:
+                fixed_by.setdefault(fid, []).append(aug.id)
     possibly_eq = [
         {
             "candidate": r.candidate.id,
@@ -228,8 +237,8 @@ def build_task_report(result: TaskResult) -> dict[str, Any]:
         "severity_max": severity_max,
         "findings": [_finding_json(f, fixed_by) for f in _sorted_findings(result.findings)],
         "matrix": _matrix(result),
-        "augmentations": [],
-        "fix_set": [],
+        "augmentations": [_augmentation_json(a) for a in result.augmentations],
+        "fix_set": list(result.fix_set),
         "grader_reliability": reliability,
         "leakage_probes": leakage,
         "probes": [_probe_json(p) for p in result.probes],
@@ -241,6 +250,19 @@ def build_task_report(result: TaskResult) -> dict[str, Any]:
         "duration_s": round(result.duration_s, 3),
         "cost_usd": round(result.cost_usd, 6),
         "error": result.error,
+    }
+
+
+def _augmentation_json(aug: Any) -> dict[str, Any]:
+    return {
+        "id": aug.id,
+        "input": _blob(aug.input),
+        "expected": _blob(aug.expected),
+        "kills": list(aug.kills),
+        "validated": aug.validated,
+        "deterministic": aug.deterministic,
+        "native_path": aug.native_path,
+        "native_content": _blob(aug.native_content),
     }
 
 

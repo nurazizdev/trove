@@ -122,6 +122,10 @@ class LLMClient(Protocol):
         """Structured completion. `role` is "agent" | "bulk" | "cheap" (model choice)."""
         ...
 
+    def ledger(self) -> Any:
+        """The cost ledger for this client (calls made, tokens, spend)."""
+        ...
+
 
 @dataclass
 class AttackContext:

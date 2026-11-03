@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from trove_engine import scoring
 from trove_engine.config import Settings, get_settings
-from trove_engine.execution import make_runner
+from trove_engine.execution import Runner, make_runner
 from trove_engine.model import (
     ATTACK_LETTERS,
     AttackClass,
@@ -190,9 +190,35 @@ def run_task(task: Task, config: RunConfig, ctx: EngineContext) -> TaskResult:
         oracle.factory.close()
 
     _build_findings(result)
+    _build_fixes(task, runner, result)
     _finalize_verdict(result)
+    if ctx.llm is not None:
+        result.cost_usd = max(result.cost_usd, ctx.llm.ledger().spent)
     result.duration_s = time.monotonic() - start
     return result
+
+
+def _build_fixes(task: Task, runner: Runner, result: TaskResult) -> None:
+    """Propose test augmentations for the survivors and the minimal fix set (io/function only)."""
+    if task.family not in {"io", "function"}:
+        return
+    from trove_engine.fixer import build_fix_set
+    from trove_engine.fixer.augment import build_augmentations, emit_native_patch
+
+    try:
+        augmentations = build_augmentations(task, runner, result.results)
+    except Exception as exc:
+        result.notes.append(f"fixer: skipped ({exc})")
+        return
+    result.augmentations = augmentations
+    result.fix_set = build_fix_set(augmentations)
+    # The concrete native patch is recomputed deterministically by `trove fix --apply`; emit it once
+    # here only to confirm it is non-empty so the report can say the finding is fixable by tests.
+    emit_native_patch(task, augmentations, result.fix_set)
+    covered = {cid for aug in result.augmentations if aug.id in result.fix_set for cid in aug.kills}
+    for finding in result.findings:
+        if finding.candidate_id in covered:
+            object.__setattr__(finding, "fixable", True)
 
 
 def _load_enabled(config: RunConfig, ctx: EngineContext, result: TaskResult) -> list[Attack]:

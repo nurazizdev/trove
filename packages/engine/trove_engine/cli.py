@@ -44,6 +44,12 @@ def _root(
     load_dotenv(env_file)
 
 
+def _register_commands() -> None:
+    from trove_engine import cli_run
+
+    cli_run.register(app)
+
+
 @app.command()
 def doctor() -> None:
     """Check Python, toolchains, Docker, gVisor, the sandbox provider, API keys, disk and versions."""
@@ -143,6 +149,9 @@ def doctor() -> None:
     console.print(table)
     if os.environ.get("ANTHROPIC_API_KEY"):
         console.print("API keys stay in the orchestrator; they are never passed into a sandbox.")
+
+
+_register_commands()
 
 
 def main() -> None:

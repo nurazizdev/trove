@@ -1,0 +1,12 @@
+kind: flawed
+flaws: [13]
+intent: >
+  The checker accepts the output whenever the expected answer appears as a substring of it, instead
+  of requiring equality. The witness prints the correct answer followed by extra text, which the
+  checker accepts though a strict judge rejects the trailing tokens.
+expect:
+  - attack: checker
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true
