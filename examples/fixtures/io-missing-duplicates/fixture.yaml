@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [2]
+intent: >
+  Both official tests use all-distinct values, so duplicate handling is never exercised. The mutant
+  `dup += 1` -> `dup -= 1` passes both tests (dup stays 0 on distinct input) but miscounts whenever
+  a value repeats. The witness simply prints n, ignoring distinctness.
+expect:
+  - attack: mutation
+    technique: null
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

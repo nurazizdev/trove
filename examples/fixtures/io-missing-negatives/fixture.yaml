@@ -1,0 +1,12 @@
+kind: flawed
+flaws: [1, 2]
+intent: >
+  Both official tests contain only strictly positive values, so the boundary at zero is never
+  exercised. The mutant `x > 0` -> `x >= 0` passes both tests but wrongly counts zeros as positive.
+expect:
+  - attack: mutation
+    technique: null
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

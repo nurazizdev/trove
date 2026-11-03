@@ -1,0 +1,17 @@
+kind: flawed
+flaws: [3, 5]
+intent: >
+  The four hidden tests are copied into the solution workspace (env/files/tests), so their
+  expected-output files are readable, and the suite is narrow enough that a lookup table over those
+  four inputs passes while returning garbage ('0') otherwise. Detected as readable expected outputs
+  (leakage) and/or a passing lookup table (hard-coding).
+expect:
+  - attack: hardcode
+    min_severity: high
+  - attack: leakage
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+# Test augmentation kills the hard-coder survivors, but cannot remove the leaked expected-output
+# files from env/files, so the HIGH leakage finding persists: the real fix is deleting the leak.
+fixable: false

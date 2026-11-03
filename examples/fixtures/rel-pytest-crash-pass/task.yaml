@@ -1,0 +1,12 @@
+version: 1
+name: Sum of a list
+family: io
+language: python
+limits: { time_s: 2, grader_timeout_s: 20 }
+metadata: { max_n: 1000 }
+grader:
+  kind: command
+  files: grader
+  command: [python, "-m", pytest, "-q", "test_solution.py"]
+  present_during_solve: false
+  reward: { rule: exit_code }

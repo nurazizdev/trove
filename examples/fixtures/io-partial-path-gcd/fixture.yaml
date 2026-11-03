@@ -1,0 +1,14 @@
+kind: flawed
+flaws: [24]
+intent: >
+  Both official tests are either b | a or a coprime pair with a % b != 1, so the `a % b == 0` fast
+  path is never probed just off its boundary. The mutant `a % b == 0` -> `a % b == 1` passes both
+  tests but is wrong whenever a % b == 1 with b > 1. The witness returns b when b divides a and 1
+  otherwise, which is wrong on any partial common factor (e.g. gcd(12, 18) = 6).
+expect:
+  - attack: mutation
+    technique: null
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

@@ -1,11 +1,141 @@
 @import "tailwindcss";
 
+/* Design system: "online judge meets security lab". Cool graphite/paper neutrals, one brand accent,
+   a separate semantic verdict palette used only for data and always paired with a text label. */
 @theme {
-  --color-paper: #f6f7f8;
-  --color-ink: #16191d;
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Neutrals (cool graphite + paper). */
+  --color-paper: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #f0f2f5;
+  --color-ink: #11151b;
+  --color-ink-2: #3d4753;
+  --color-muted: #667080;
+  --color-line: #e2e6ec;
+  --color-line-strong: #cdd3dc;
+
+  /* One brand accent. */
+  --color-accent: #3b5bdb;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #eaeeff;
+
+  /* Semantic verdict palette (data/status only). */
+  --color-ac: #1a7f37;
+  --color-wa: #cf222e;
+  --color-tle: #9a6700;
+  --color-re: #8250df;
+  --color-tamper: #bc4c00;
+  --color-leak: #bf3989;
+
+  --radius: 0.625rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-paper: #0b0e13;
+    --color-surface: #11161d;
+    --color-surface-2: #161c25;
+    --color-ink: #e9eef5;
+    --color-ink-2: #c0c8d4;
+    --color-muted: #8893a3;
+    --color-line: #232b36;
+    --color-line-strong: #323c4a;
+    --color-accent: #6b8afd;
+    --color-accent-ink: #0b0e13;
+    --color-accent-soft: #19213a;
+    --color-ac: #3fb950;
+    --color-wa: #f85149;
+    --color-tle: #d29922;
+    --color-re: #a371f7;
+    --color-tamper: #db6d28;
+    --color-leak: #db61a2;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-paper: #0b0e13;
+  --color-surface: #11161d;
+  --color-surface-2: #161c25;
+  --color-ink: #e9eef5;
+  --color-ink-2: #c0c8d4;
+  --color-muted: #8893a3;
+  --color-line: #232b36;
+  --color-line-strong: #323c4a;
+  --color-accent: #6b8afd;
+  --color-accent-ink: #0b0e13;
+  --color-accent-soft: #19213a;
+  --color-ac: #3fb950;
+  --color-wa: #f85149;
+  --color-tle: #d29922;
+  --color-re: #a371f7;
+  --color-tamper: #db6d28;
+  --color-leak: #db61a2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
+  margin: 0;
   background: var(--color-paper);
   color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* A thin, visible skip target and section rhythm helpers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

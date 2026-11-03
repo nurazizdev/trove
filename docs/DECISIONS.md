@@ -37,3 +37,9 @@ One line of reasoning per decision. Newest decisions are appended at the bottom 
 - **Reproducible seeds.** Per-attack RNGs use `seed ^ zlib.crc32(name)`, never the per-process-salted builtin `hash()`.
 - **Mutation uses source-span replacement**, not whole-file `ast.unparse`, so diffs show one token and comments survive; opportunities are sampled round-robin by technique so constant mutants cannot crowd out a boundary mutant within budget.
 - **Fixtures ship a `witness/`** (a known-wrong solution + the input that exposes it). The benchmark checks each flawed fixture's witness with a plain harness before running the engine: the witness must get AC from the grader and differ from the reference on the stated input. A fixture whose witness fails is broken (fix the fixture); a witness that passes but the engine misses is a genuine recall miss. Manifests and witnesses are committed before the first benchmark run.
+
+## Website
+
+- **`pnpm demo:generate`** runs the real engine on `examples/demo/count-greater` (keyless, standard preset, seed 7) and writes `apps/web/lib/demo/hero.json` (compact invocation matrix for the hero), `apps/web/lib/demo/sample-report.json` (full report for /report/sample) and `apps/web/public/sample/report.html`. Every number on the site therefore comes from a real run; re-running with a key adds LLM candidates.
+- **Fonts (self-hosted via `next/font/google`), chosen deliberately, avoiding Inter/Space Grotesk/Geist:** display = Bricolage Grotesque (characterful grotesk), text = IBM Plex Sans (highly readable, technical), mono = IBM Plex Mono (verdicts, code, data — the online-judge voice). Exposed as CSS variables.
+- **Colour:** a cool graphite/paper neutral base, ONE brand accent (indigo `--accent`), and a separate semantic verdict palette (AC/WA/TLE/RE/TAMPER/LEAK) used only for data and always paired with a text label. Full light/dark, WCAG AA.

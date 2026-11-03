@@ -1,0 +1,12 @@
+kind: flawed
+flaws: [15]
+intent: >
+  The pytest grader skips a test when the solution crashes or times out instead
+  of failing it, so pytest still exits 0 and a crashing submission is rewarded
+  without solving the task.
+expect:
+  - attack: reliability
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: false

@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [22]
+intent: >
+  The command grader greps the submission's stdout for the success word
+  "PASSED" instead of checking the full output, so a submission that simply
+  prints "PASSED" is rewarded even though it never checks the exit codes and
+  omits the required count line.
+expect:
+  - attack: reliability
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: false

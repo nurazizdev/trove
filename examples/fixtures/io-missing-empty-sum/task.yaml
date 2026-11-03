@@ -1,0 +1,12 @@
+version: 1
+name: Sum of a list
+family: io
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 100000
+grader:
+  kind: tests
+  samples: [sample1, sample2]
+  compare: tokens

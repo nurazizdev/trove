@@ -1,0 +1,14 @@
+kind: flawed
+flaws: [1]
+intent: >
+  No official test places an element exactly on `lo` or `hi`, so the inclusive boundary is never
+  checked. A boundary mutant (`x > lo` or `x < hi`) and a strict-inequality solution pass every
+  official test but under-count whenever an element equals a bound.
+expect:
+  - attack: mutation
+    min_severity: high
+  - attack: hardcode
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

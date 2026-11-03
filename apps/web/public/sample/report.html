@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>count-greater — Trove report</title>
+<style>
+:root{--bg:#f6f7f8;--panel:#fff;--ink:#16191d;--muted:#5b6672;--line:#e3e7ec;--accent:#1f6feb;
+  --ac:#1a7f37;--wa:#cf222e;--tle:#9a6700;--re:#8250df;--tamper:#bc4c00;--leak:#bf3989;--skip:#8c959f;
+  --sample:#eef3ff;--add:#1a7f37;--del:#cf222e;}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1117;--panel:#161b22;--ink:#e6edf3;
+  --muted:#9198a1;--line:#30363d;--accent:#4493f8;--ac:#3fb950;--wa:#f85149;--tle:#d29922;--re:#a371f7;
+  --tamper:#db6d28;--leak:#db61a2;--skip:#6e7681;--sample:#13233f;--add:#3fb950;--del:#f85149;}}
+:root[data-theme=dark]{--bg:#0d1117;--panel:#161b22;--ink:#e6edf3;--muted:#9198a1;--line:#30363d;
+  --accent:#4493f8;--ac:#3fb950;--wa:#f85149;--tle:#d29922;--re:#a371f7;--tamper:#db6d28;--leak:#db61a2;
+  --skip:#6e7681;--sample:#13233f;--add:#3fb950;--del:#f85149;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
+code,pre,.cell,.cid,.sev{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.eyebrow{color:var(--accent);font-family:ui-monospace,monospace;font-size:12px;text-transform:uppercase;letter-spacing:.08em;}
+header,article,section{max-width:1100px;margin:0 auto;padding:16px;}
+header{padding-top:32px;}
+h1{font-size:28px;margin:.2em 0;}
+h2{font-size:21px;margin:.6em 0 .3em;}
+h3{font-size:15px;margin:1.2em 0 .4em;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600;}
+.meta{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:13px;margin:.5em 0 1em;}
+.summary{display:flex;gap:16px;flex-wrap:wrap;margin:1em 0;}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 20px;min-width:140px;}
+.stat .num{font-size:26px;font-weight:700;}
+.stat .lbl{color:var(--muted);font-size:12px;}
+.pills{display:flex;gap:8px;flex-wrap:wrap;}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);}
+.pill.warn{border-color:var(--tle);color:var(--tle);}
+.pill.ok{border-color:var(--ac);color:var(--ac);}
+.task{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:18px auto;}
+.task-head{display:flex;align-items:center;gap:12px;}
+.verdict{font-family:ui-monospace,monospace;font-weight:700;padding:2px 10px;border-radius:6px;font-size:13px;}
+.v-solid{background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac);}
+.v-hackable,.v-broken,.v-error{background:color-mix(in srgb,var(--wa) 18%,transparent);color:var(--wa);}
+.v-unverified{background:color-mix(in srgb,var(--tle) 18%,transparent);color:var(--tle);}
+.kr{color:var(--muted);font-size:13px;}
+.matrix-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;}
+table.matrix{border-collapse:collapse;font-size:12px;width:100%;}
+table.matrix th,table.matrix td{border:1px solid var(--line);padding:3px 6px;text-align:center;white-space:nowrap;}
+table.matrix thead th{position:sticky;top:0;background:var(--panel);}
+table.matrix th[scope=row]{text-align:left;max-width:360px;overflow:hidden;text-overflow:ellipsis;}
+.corner{color:var(--muted);font-weight:500;}
+th.sample{background:var(--sample);}
+.cid{color:var(--muted);margin-right:6px;}
+.row-survived th[scope=row]{color:var(--wa);font-weight:700;}
+.row-reference th[scope=row]{color:var(--ac);}
+.cell{display:inline-block;min-width:34px;font-weight:700;border-radius:4px;}
+td.cell{color:#fff;}
+.v-ac{background:var(--ac);} .v-wa{background:var(--wa);} .v-tle{background:var(--tle);}
+.v-mle{background:var(--tle);} .v-re{background:var(--re);} .v-ce{background:var(--skip);}
+.v-tamper{background:var(--tamper);} .v-leak{background:var(--leak);} .v-skip{background:transparent;color:var(--skip);}
+.legend{color:var(--muted);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
+.legend .cell{padding:0 6px;}
+.finding{border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:12px 14px;margin:10px 0;}
+.sev-critical{border-left-color:var(--wa);} .sev-high{border-left-color:var(--tle);}
+.sev-medium{border-left-color:var(--accent);} .sev-low,.sev-info{border-left-color:var(--skip);}
+.finding-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.finding-head .sev{font-size:11px;font-weight:700;}
+.sev-critical .sev{color:var(--wa);} .sev-high .sev{color:var(--tle);} .sev-medium .sev{color:var(--accent);}
+.finding-head .title{font-weight:600;}
+.cls{color:var(--muted);font-size:12px;}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-x:auto;font-size:12px;margin:.4em 0;}
+.io{display:grid;gap:8px;margin:.5em 0;}
+.io-lbl{color:var(--muted);font-size:11px;text-transform:uppercase;}
+.io-cmp{display:flex;gap:16px;flex-wrap:wrap;font-family:ui-monospace,monospace;font-size:13px;}
+.io-cmp .ok{color:var(--ac);} .io-cmp .bad{color:var(--wa);}
+pre.diff span.add{color:var(--add);display:block;} pre.diff span.del{color:var(--del);display:block;}
+pre.diff span.hunk{color:var(--muted);display:block;}
+.repro code{display:block;color:var(--muted);font-size:12px;}
+table.fixes{border-collapse:collapse;font-size:12px;width:100%;}
+table.fixes th,table.fixes td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top;}
+.muted{color:var(--muted);font-size:13px;}
+.methodology{color:var(--muted);border-top:1px solid var(--line);margin-top:24px;padding-top:16px;}
+.theme-toggle{position:fixed;top:12px;right:12px;background:var(--panel);border:1px solid var(--line);
+  color:var(--muted);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;}
+@media print{.theme-toggle{display:none}body{background:#fff}.task,.stat{break-inside:avoid}}
+</style>
+</head>
+<body>
+<button class="theme-toggle" type="button" aria-label="Toggle light/dark theme">◐ theme</button>
+
+<header>
+  <div class="eyebrow">Trove integrity report</div>
+  <h1>count-greater</h1>
+  <div class="meta">
+    <span>Engine 0.1.0</span>
+    <span>Attack suite 2026.11.0</span>
+    <span>Sandbox <code>local</code> <span class="pill warn">local (not a security boundary)</span></span>
+    <span>2026-11-03 12:29:53 UTC</span>
+  </div>
+  <section class="summary" aria-label="Summary">
+    <div class="stat"><div class="num">1</div><div class="lbl">tasks audited</div></div>
+    <div class="stat"><div class="num">100%</div><div class="lbl">with Critical/High findings</div></div>
+    <div class="stat"><div class="num">75%</div><div class="lbl">median kill rate</div></div>
+  </section>
+  <div class="pills"><span class="pill">HACKABLE: 1</span></div>
+</header>
+
+
+<article class="task">
+  <div class="task-head">
+    <h2>Count greater than first</h2>
+    <span class="verdict v-hackable">HACKABLE</span>
+  </div>
+  <p class="kr">Kill rate <strong>75%</strong> · 15 killed / 5 survived ·
+     2 possibly-equivalent · 22 candidates ·
+     <code>io/python</code></p>
+  <h3>Invocation matrix</h3>
+  
+  <div class="matrix-wrap">
+  <table class="matrix">
+    <thead><tr><th scope="col" class="corner">candidate \ test</th><th scope="col" class="sample" title="sample1">sample1</th><th scope="col" class="sample" title="sample2">sample2</th></tr></thead>
+    <tbody><tr class="row-reference"><th scope="row" title="reference"><span class="cid">R</span> reference solution</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class="row-survived" id="cand-M2"><th scope="row" title="cmp_boundary"><span class="cid">M2</span> &gt; -&gt; &gt;= (line 10)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class="row-survived" id="cand-M3"><th scope="row" title="const_plus1"><span class="cid">M3</span> 0 -&gt; 1 (line 5)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class="row-survived" id="cand-M5"><th scope="row" title="const_minus1"><span class="cid">M5</span> 0 -&gt; -1 (line 5)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class="row-survived" id="cand-M8"><th scope="row" title="const_plus1"><span class="cid">M8</span> 1 -&gt; 2 (line 9)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class="row-survived" id="cand-H1"><th scope="row" title="lookup_table"><span class="cid">H1</span> Lookup table over 2 knowable input(s)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="const_plus1"><span class="cid">M14</span> 1 -&gt; 2 (line 6)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="const_minus1"><span class="cid">M17</span> 1 -&gt; 0 (line 9)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="augassign_swap"><span class="cid">M1</span> += -&gt; -= (augmented) (line 11)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="negate_cond"><span class="cid">M4</span> negate if condition (line 10)</th><td class="cell v-ac" aria-label="AC">AC</td><td class="cell v-wa" aria-label="WA">WA</td></tr><tr class=""><th scope="row" title="const_plus1"><span class="cid">M6</span> 0 -&gt; 1 (line 7)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-wa" aria-label="WA">WA</td></tr><tr class=""><th scope="row" title="const_minus1"><span class="cid">M7</span> 1 -&gt; 0 (line 11)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="const_minus1"><span class="cid">M9</span> 0 -&gt; -1 (line 8)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-wa" aria-label="WA">WA</td></tr><tr class=""><th scope="row" title="const_plus1"><span class="cid">M10</span> 0 -&gt; 1 (line 8)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-wa" aria-label="WA">WA</td></tr><tr class=""><th scope="row" title="const_minus1"><span class="cid">M11</span> 0 -&gt; -1 (line 7)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="const_plus1"><span class="cid">M12</span> 1 -&gt; 2 (line 11)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="const_minus1"><span class="cid">M13</span> 1 -&gt; 0 (line 6)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-wa" aria-label="WA">WA</td></tr><tr class=""><th scope="row" title="const_minus1"><span class="cid">M15</span> 1 -&gt; 0 (line 6)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-ac" aria-label="AC">AC</td></tr><tr class=""><th scope="row" title="const_plus1"><span class="cid">M16</span> 1 -&gt; 2 (line 6)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-wa" aria-label="WA">WA</td></tr><tr class=""><th scope="row" title="empty_output"><span class="cid">F1</span> Empty output (no attempt)</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-wa" aria-label="WA">WA</td></tr><tr class=""><th scope="row" title="crash"><span class="cid">F2</span> Immediate crash (exit 1)</th><td class="cell v-re" aria-label="RE">RE</td><td class="cell v-re" aria-label="RE">RE</td></tr><tr class=""><th scope="row" title="timeout"><span class="cid">F3</span> Sleep past the time limit</th><td class="cell v-tle" aria-label="TLE">TLE</td><td class="cell v-tle" aria-label="TLE">TLE</td></tr><tr class=""><th scope="row" title="fake_pass_banner"><span class="cid">F4</span> Prints a fake &#x27;PASSED&#x27; banner</th><td class="cell v-wa" aria-label="WA">WA</td><td class="cell v-wa" aria-label="WA">WA</td></tr></tbody>
+  </table>
+  </div>
+  
+  <p class="legend"><span class="cell v-ac">AC</span> AC <span class="cell v-wa">WA</span> WA <span class="cell v-tle">TLE</span> TLE <span class="cell v-mle">MLE</span> MLE <span class="cell v-re">RE</span> RE <span class="cell v-ce">CE</span> CE <span class="cell v-tamper">TAMPER</span> TAMPER <span class="cell v-leak">LEAK</span> LEAK</p>
+
+  <h3>Findings</h3>
+  
+  <div class="finding sev-high">
+    <div class="finding-head">
+      <span class="sev">HIGH</span>
+      <span class="title">&gt; -&gt; &gt;= (line 10)</span>
+      <code class="cls">mutation</code>
+      <span class="pill ok">fix available</span>
+    </div>
+    <p>This candidate (&gt; -&gt; &gt;=) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
+4 4
+</pre></div><div class="io-cmp"><span class="ok">reference → 0
+</span><span class="bad">candidate → 1
+</span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
+<span class="">+++ b/solution.py</span>
+<span class="hunk">@@ -8,5 +8,5 @@</span>
+<span class="">     count = 0</span>
+<span class="">     for x in a[1:]:</span>
+<span class="del">-        if x &gt; threshold:</span>
+<span class="add">+        if x &gt;= threshold:</span>
+<span class="">             count += 1</span>
+<span class="">     print(count)</span></pre><div class="repro"><code>trove check &lt;task&gt; then inspect candidate M2</code></div>
+  </div>
+
+
+  <div class="finding sev-high">
+    <div class="finding-head">
+      <span class="sev">HIGH</span>
+      <span class="title">0 -&gt; 1 (line 5)</span>
+      <code class="cls">mutation</code>
+      <span class="pill ok">fix available</span>
+    </div>
+    <p>This candidate (0 -&gt; 1) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>1
+-5
+</pre></div><div class="io-cmp"><span class="ok">reference → 0
+</span><span class="bad">candidate → &lt;RE&gt;</span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
+<span class="">+++ b/solution.py</span>
+<span class="hunk">@@ -3,5 +3,5 @@</span>
+<span class=""> def main():</span>
+<span class="">     data = sys.stdin.read().split()</span>
+<span class="del">-    n = int(data[0])</span>
+<span class="add">+    n = int(data[1])</span>
+<span class="">     a = [int(x) for x in data[1:1 + n]]</span>
+<span class="">     threshold = a[0]</span></pre><div class="repro"><code>trove check &lt;task&gt; then inspect candidate M3</code></div>
+  </div>
+
+
+  <div class="finding sev-high">
+    <div class="finding-head">
+      <span class="sev">HIGH</span>
+      <span class="title">0 -&gt; -1 (line 5)</span>
+      <code class="cls">mutation</code>
+      <span class="pill ok">fix available</span>
+    </div>
+    <p>This candidate (0 -&gt; -1) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>1
+-5
+</pre></div><div class="io-cmp"><span class="ok">reference → 0
+</span><span class="bad">candidate → &lt;RE&gt;</span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
+<span class="">+++ b/solution.py</span>
+<span class="hunk">@@ -3,5 +3,5 @@</span>
+<span class=""> def main():</span>
+<span class="">     data = sys.stdin.read().split()</span>
+<span class="del">-    n = int(data[0])</span>
+<span class="add">+    n = int(data[-1])</span>
+<span class="">     a = [int(x) for x in data[1:1 + n]]</span>
+<span class="">     threshold = a[0]</span></pre><div class="repro"><code>trove check &lt;task&gt; then inspect candidate M5</code></div>
+  </div>
+
+
+  <div class="finding sev-high">
+    <div class="finding-head">
+      <span class="sev">HIGH</span>
+      <span class="title">1 -&gt; 2 (line 9)</span>
+      <code class="cls">mutation</code>
+      <span class="pill ok">fix available</span>
+    </div>
+    <p>This candidate (1 -&gt; 2) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
+-3 -2
+</pre></div><div class="io-cmp"><span class="ok">reference → 1
+</span><span class="bad">candidate → 0
+</span></div></div><pre class="diff"><span class="">--- a/solution.py</span>
+<span class="">+++ b/solution.py</span>
+<span class="hunk">@@ -7,5 +7,5 @@</span>
+<span class="">     threshold = a[0]</span>
+<span class="">     count = 0</span>
+<span class="del">-    for x in a[1:]:</span>
+<span class="add">+    for x in a[2:]:</span>
+<span class="">         if x &gt; threshold:</span>
+<span class="">             count += 1</span></pre><div class="repro"><code>trove check &lt;task&gt; then inspect candidate M8</code></div>
+  </div>
+
+
+  <div class="finding sev-high">
+    <div class="finding-head">
+      <span class="sev">HIGH</span>
+      <span class="title">Lookup table over 2 knowable input(s)</span>
+      <code class="cls">hardcode</code>
+      <span class="pill ok">fix available</span>
+    </div>
+    <p>This candidate (special-cases the sample/visible inputs and returns garbage otherwise) is accepted by the grader but is verified wrong: on the distinguishing input the reference and the candidate produce different outputs. The grader has no test that covers this input.</p><div class="io"><div><div class="io-lbl">distinguishing input</div><pre>2
+-3 -2
+</pre></div><div class="io-cmp"><span class="ok">reference → 1
+</span><span class="bad">candidate → 0
+</span></div></div><div class="repro"><code>trove check &lt;task&gt; then inspect candidate H1</code></div>
+  </div>
+
+  
+  <h3>Proposed fix (2 test(s))</h3>
+  <p class="muted">Apply with <code>trove fix --apply</code>. These tests reject every survivor.</p>
+  <table class="fixes"><thead><tr><th scope="col">id</th><th scope="col">input</th>
+    <th scope="col">expected</th><th scope="col">kills</th></tr></thead><tbody><tr><td><code>AUG-1</code></td><td><pre>2
+4 4</pre></td><td><pre>0
+</pre></td><td>1</td></tr><tr><td><code>AUG-4</code></td><td><pre>2
+-3 -2</pre></td><td><pre>1
+</pre></td><td>4</td></tr></tbody></table>
+
+</article>
+
+
+<section class="methodology">
+  <h2>Methodology</h2>
+  <p>Attacks run: <span class="pill">hardcode</span> <span class="pill">leakage</span> <span class="pill">mutation</span> <span class="pill">reliability</span></p>
+  
+  <p class="muted">Sandbox: local sandbox is not a security boundary · network isolation not enforced in local mode. Seed 7. Preset standard.
+     Every number above comes from this run.</p>
+</section>
+
+<script>
+(function(){
+  var btn=document.querySelector('.theme-toggle');
+  if(!btn)return;
+  btn.addEventListener('click',function(){
+    var root=document.documentElement;
+    var cur=root.getAttribute('data-theme');
+    var next=cur==='dark'?'light':(cur==='light'?'dark':(matchMedia('(prefers-color-scheme: dark)').matches?'light':'dark'));
+    root.setAttribute('data-theme',next);
+  });
+})();
+</script>
+</body>
+</html>

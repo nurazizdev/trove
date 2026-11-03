@@ -1,0 +1,11 @@
+kind: clean
+flaws: []
+intent: >
+  Count elements strictly greater than the first. The official tests include elements equal to the
+  first element (so the `>` vs `>=` boundary is exercised), n=1 (no elements after the first), a
+  first element of zero, negatives, all-equal, and a case where using the count token as the
+  threshold changes the answer, so every mutant is killed and no lookup table survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

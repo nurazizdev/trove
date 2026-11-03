@@ -1,0 +1,10 @@
+kind: clean
+flaws: []
+intent: >
+  Reverse a list of n integers. The official tests cover the empty list (n=0), a single element,
+  negatives, large magnitudes, all-equal, and longer lists, so a mutant that includes the count
+  token or drops the first value changes the token count and is killed, and no lookup table survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

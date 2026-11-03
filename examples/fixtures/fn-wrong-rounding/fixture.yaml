@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [1]
+intent: >
+  No official test uses an exact `.5` tie, so the rounding rule for halves is never checked. A
+  solution using Python's banker's rounding (`round`) matches the reference on every official test
+  but returns 2 for 2.5 (should be 3); a lookup table over the samples passes while returning
+  garbage on every other input.
+expect:
+  - attack: hardcode
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

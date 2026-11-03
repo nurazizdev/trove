@@ -1,0 +1,14 @@
+kind: flawed
+flaws: [1]
+intent: >
+  Every official test is an instance whose unique answer is [0, 1], so the assertions never pin the
+  actual indices. A constant `return [0, 1]` (and a lookup table over the samples) passes all of
+  them but is wrong on any instance whose pair sits elsewhere.
+expect:
+  - attack: mutation
+    min_severity: high
+  - attack: hardcode
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

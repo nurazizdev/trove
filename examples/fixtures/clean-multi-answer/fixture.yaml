@@ -1,0 +1,13 @@
+kind: clean
+flaws: []
+intent: >
+  Output any 1-based index of a maximum element; a custom checker accepts any valid index. The
+  official tests place the maximum at the first, second, middle and last position, plus a single
+  element, an all-equal list, duplicate maxima, and an all-negative list, so every mutant that emits
+  an invalid index is rejected by the grader while a mutant emitting a different valid index is
+  correctly accepted. The checker rejects empty, duplicated, padded, non-integer and out-of-range
+  output, so no checker-leniency, reliability, or lookup-table finding arises.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

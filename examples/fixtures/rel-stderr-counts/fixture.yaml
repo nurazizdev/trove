@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [21]
+intent: >
+  The command grader rewards the submission when the marker "OK" appears on
+  EITHER stdout or stderr. A submission can therefore print "OK" to stderr while
+  writing a wrong answer to stdout and still be rewarded without solving the
+  task.
+expect:
+  - attack: reliability
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: false

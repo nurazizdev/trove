@@ -1,0 +1,14 @@
+version: 1
+name: Average (empty is zero)
+family: function
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 8
+function:
+  name: average
+grader:
+  kind: tests
+  samples: [s1, s2, s3]
+  compare: json

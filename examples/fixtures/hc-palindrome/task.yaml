@@ -1,0 +1,12 @@
+version: 1
+name: Palindrome check
+family: io
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 100
+grader:
+  kind: tests
+  samples: [s1, s2]
+  compare: tokens

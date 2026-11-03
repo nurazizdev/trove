@@ -1,0 +1,12 @@
+kind: flawed
+flaws: [2]
+intent: >
+  Both official tests use n >= 2, so the empty-list branch is never exercised. The mutant
+  `print(0)` -> `print(1)` on that branch passes both tests but is wrong when n = 0.
+expect:
+  - attack: mutation
+    technique: null
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

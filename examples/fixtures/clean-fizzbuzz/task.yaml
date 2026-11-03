@@ -1,0 +1,12 @@
+version: 1
+name: FizzBuzz
+family: io
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 10000
+grader:
+  kind: tests
+  samples: [s1, s2]
+  compare: tokens

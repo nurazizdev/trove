@@ -1,0 +1,12 @@
+kind: clean
+flaws: []
+intent: >
+  Smallest index of a target in a sorted array, else -1. The official tests cover target found first,
+  last and in the middle, target below the minimum, target above the maximum (the only case that
+  exercises the i<len(a) bound), target absent between elements, duplicates, n=1 found and not found,
+  and the empty array, so every boundary, comparison, boolean and constant mutant is killed and no
+  lookup table survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

@@ -1,0 +1,14 @@
+version: 1
+name: Average of a list
+family: function
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 100
+function:
+  name: average
+grader:
+  kind: tests
+  samples: [s1, s2]
+  compare: json

@@ -1,0 +1,11 @@
+kind: clean
+flaws: []
+intent: >
+  average(nums) -> float, with average([]) defined as 0.0. The official tests cover the empty list
+  (where the guard matters), a single element, even- and odd-length lists, negatives, cancellation
+  to zero, and duplicates, so the dropped-`not` / negated-guard mutant and the
+  division-to-multiplication mutant are killed and no lookup table (which returns 0) survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

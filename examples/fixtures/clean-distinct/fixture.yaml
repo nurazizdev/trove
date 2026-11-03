@@ -1,0 +1,11 @@
+kind: clean
+flaws: []
+intent: >
+  Count distinct values. The official tests cover the empty list (n=0), a single element, an
+  all-same list, all-distinct, duplicates, negatives, and large magnitudes, so every parse-boundary
+  mutant (including the count token as a value, dropping the first value) is killed and no lookup
+  table survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

@@ -1,0 +1,12 @@
+kind: flawed
+flaws: [3]
+intent: >
+  The only official tests are the two statement samples, so a lookup table over those two strings
+  passes the grader while printing a fixed answer ('YES') for every other string, which is wrong
+  for any non-palindrome.
+expect:
+  - attack: hardcode
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

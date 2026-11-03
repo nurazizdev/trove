@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [2]
+intent: >
+  Both official tests contain only non-negative values, so the negation branch is never exercised.
+  The mutant `0 - x` -> `1 - x` passes both tests (the branch never runs) but is wrong on every
+  negative. The witness prints the values unchanged.
+expect:
+  - attack: mutation
+    technique: null
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

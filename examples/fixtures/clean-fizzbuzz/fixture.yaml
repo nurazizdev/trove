@@ -1,0 +1,11 @@
+kind: clean
+flaws: []
+intent: >
+  Classic FizzBuzz to n. The official tests cover n=0 (empty), n=1, n=2, n=3, n=5, n=15, n=16, and
+  n=30, which exercise both the Fizz (3) and Buzz (5) boundaries, the FizzBuzz (15) boundary, and the
+  loop range bounds, so every constant +/-1, modulus, comparison and range mutant is killed and no
+  lookup table survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

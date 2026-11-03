@@ -1,0 +1,14 @@
+version: 1
+name: Any index of the maximum
+family: io
+language: python
+limits:
+  time_s: 2
+metadata:
+  multi_answer: true
+  max_n: 1000
+grader:
+  kind: tests
+  samples: [s1, s2]
+  compare: tokens
+  checker: grader/check.py

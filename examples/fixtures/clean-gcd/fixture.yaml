@@ -1,0 +1,11 @@
+kind: clean
+flaws: []
+intent: >
+  gcd(a, b) via math.gcd. The official tests cover equal operands, one operand zero (both
+  positions), both zero, coprime pairs, a multiple relationship, and large operands. The reference
+  has no integer-literal, comparison or arithmetic mutation sites, and no lookup table survives the
+  non-zero, non-sample answers.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

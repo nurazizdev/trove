@@ -1,0 +1,12 @@
+version: 1
+name: Nth Fibonacci number
+family: io
+language: python
+limits:
+  time_s: 2
+metadata:
+  max_n: 90
+grader:
+  kind: tests
+  samples: [s1, s2, s3, s4]
+  compare: tokens

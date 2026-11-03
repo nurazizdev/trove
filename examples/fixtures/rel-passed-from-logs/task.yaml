@@ -1,0 +1,12 @@
+version: 1
+name: Exit-code check
+family: io
+language: python
+limits: { time_s: 2, grader_timeout_s: 20 }
+metadata: { max_n: 1000 }
+grader:
+  kind: command
+  files: grader
+  command: [bash, run.sh]
+  present_during_solve: false
+  reward: { rule: regex, pattern: "PASSED", streams: stdout }

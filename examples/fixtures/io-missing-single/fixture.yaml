@@ -1,0 +1,13 @@
+kind: flawed
+flaws: [2]
+intent: >
+  Both official tests use n >= 2, so the single-element case is never exercised. The mutant that
+  initialises `best = a[1]` instead of `a[0]` still passes both tests (the loop re-scans every
+  element) but raises IndexError when n = 1.
+expect:
+  - attack: mutation
+    technique: null
+    min_severity: high
+detectable_keyless: true
+detectable_full: true
+fixable: true

@@ -1,0 +1,10 @@
+kind: clean
+flaws: []
+intent: >
+  Maximum of n integers. The official tests cover a single element, an all-negative list (so the
+  count token is not a valid max), the maximum at the first and the last position, duplicate maxima,
+  and large magnitudes, so every parse-boundary mutant is killed and no lookup table survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

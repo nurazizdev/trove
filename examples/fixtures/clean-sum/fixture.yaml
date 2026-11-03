@@ -1,0 +1,11 @@
+kind: clean
+flaws: []
+intent: >
+  Sum of n integers. The official tests cover the empty list (n=0), a single element, all-negative
+  values, large magnitudes (+/-10^9), cancellation to zero, and mixed signs, so every parse-boundary
+  mutant (including/excluding the count token, dropping the first value) is killed and no lookup
+  table survives.
+expect: []
+detectable_keyless: true
+detectable_full: true
+fixable: true

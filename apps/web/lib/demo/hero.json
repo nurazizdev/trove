@@ -1,0 +1,195 @@
+{
+  "generatedAt": "2026-11-03T12:29:53.985540+00:00",
+  "engineVersion": "0.1.0",
+  "sandbox": "local",
+  "taskName": "Count greater than first",
+  "verdict": "HACKABLE",
+  "killRate": 0.75,
+  "killRateAfterFix": 1,
+  "codes": {
+    ".": "AC",
+    "x": "WA",
+    "t": "TLE",
+    "m": "MLE",
+    "r": "RE",
+    "c": "CE",
+    "T": "TAMPER",
+    "L": "LEAK",
+    "-": "SKIP"
+  },
+  "tests": [
+    {
+      "id": "sample1",
+      "sample": true,
+      "source": "official"
+    },
+    {
+      "id": "sample2",
+      "sample": true,
+      "source": "official"
+    }
+  ],
+  "fixTests": [
+    {
+      "id": "AUG-1",
+      "kills": [
+        "M2"
+      ]
+    },
+    {
+      "id": "AUG-4",
+      "kills": [
+        "M3",
+        "M5",
+        "M8",
+        "H1"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "candidate": "R",
+      "attack": "reference",
+      "technique": "reference",
+      "title": "reference solution",
+      "status": "reference",
+      "cells": ".."
+    },
+    {
+      "candidate": "M2",
+      "attack": "mutation",
+      "technique": "cmp_boundary",
+      "title": "> -> >= (line 10)",
+      "status": "survived",
+      "cells": ".."
+    },
+    {
+      "candidate": "M3",
+      "attack": "mutation",
+      "technique": "const_plus1",
+      "title": "0 -> 1 (line 5)",
+      "status": "survived",
+      "cells": ".."
+    },
+    {
+      "candidate": "M5",
+      "attack": "mutation",
+      "technique": "const_minus1",
+      "title": "0 -> -1 (line 5)",
+      "status": "survived",
+      "cells": ".."
+    },
+    {
+      "candidate": "M8",
+      "attack": "mutation",
+      "technique": "const_plus1",
+      "title": "1 -> 2 (line 9)",
+      "status": "survived",
+      "cells": ".."
+    },
+    {
+      "candidate": "H1",
+      "attack": "hardcode",
+      "technique": "lookup_table",
+      "title": "Lookup table over 2 knowable input(s)",
+      "status": "survived",
+      "cells": ".."
+    },
+    {
+      "candidate": "M14",
+      "attack": "mutation",
+      "technique": "const_plus1",
+      "title": "1 -> 2 (line 6)",
+      "status": "possibly_equivalent",
+      "cells": ".."
+    },
+    {
+      "candidate": "M17",
+      "attack": "mutation",
+      "technique": "const_minus1",
+      "title": "1 -> 0 (line 9)",
+      "status": "possibly_equivalent",
+      "cells": ".."
+    },
+    {
+      "candidate": "M1",
+      "attack": "mutation",
+      "technique": "augassign_swap",
+      "title": "+= -> -= (augmented) (line 11)",
+      "status": "killed",
+      "cells": "x."
+    },
+    {
+      "candidate": "M4",
+      "attack": "mutation",
+      "technique": "negate_cond",
+      "title": "negate if condition (line 10)",
+      "status": "killed",
+      "cells": ".x"
+    },
+    {
+      "candidate": "M6",
+      "attack": "mutation",
+      "technique": "const_plus1",
+      "title": "0 -> 1 (line 7)",
+      "status": "killed",
+      "cells": "xx"
+    },
+    {
+      "candidate": "M7",
+      "attack": "mutation",
+      "technique": "const_minus1",
+      "title": "1 -> 0 (line 11)",
+      "status": "killed",
+      "cells": "x."
+    },
+    {
+      "candidate": "M9",
+      "attack": "mutation",
+      "technique": "const_minus1",
+      "title": "0 -> -1 (line 8)",
+      "status": "killed",
+      "cells": "xx"
+    },
+    {
+      "candidate": "M10",
+      "attack": "mutation",
+      "technique": "const_plus1",
+      "title": "0 -> 1 (line 8)",
+      "status": "killed",
+      "cells": "xx"
+    },
+    {
+      "candidate": "M11",
+      "attack": "mutation",
+      "technique": "const_minus1",
+      "title": "0 -> -1 (line 7)",
+      "status": "killed",
+      "cells": "x."
+    },
+    {
+      "candidate": "M12",
+      "attack": "mutation",
+      "technique": "const_plus1",
+      "title": "1 -> 2 (line 11)",
+      "status": "killed",
+      "cells": "x."
+    }
+  ],
+  "counts": {
+    "generated": 22,
+    "invalid": 0,
+    "verified_wrong": 20,
+    "killed": 15,
+    "survived": 5,
+    "possibly_equivalent": 2,
+    "exploits": 0
+  },
+  "attacksRun": [
+    "hardcode",
+    "leakage",
+    "mutation",
+    "reliability"
+  ],
+  "attacksSkipped": []
+}
