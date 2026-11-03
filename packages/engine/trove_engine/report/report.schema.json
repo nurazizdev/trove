@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trove.invalid/schemas/report/1.0.0",
+  "title": "TroveReport",
+  "description": "Trove integrity report, schema version 1.0.0. Every number in it comes from a recorded engine run.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "engine_version",
+    "attack_suite_version",
+    "run_id",
+    "created_at",
+    "seed",
+    "sandbox_provider",
+    "sandbox_secure",
+    "sandbox_notes",
+    "models",
+    "llm_provider",
+    "budget_preset",
+    "cost_usd",
+    "duration_s",
+    "attacks_run",
+    "attacks_skipped",
+    "environment",
+    "tasks",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "engine_version": { "type": "string" },
+    "attack_suite_version": { "type": "string" },
+    "run_id": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "seed": { "type": "integer" },
+    "label": { "type": ["string", "null"], "description": "Dataset or task name for the report header." },
+    "sandbox_provider": { "type": "string", "enum": ["local", "docker", "cloud"] },
+    "sandbox_secure": { "type": "boolean" },
+    "sandbox_notes": { "type": "array", "items": { "type": "string" } },
+    "models": { "type": "object", "additionalProperties": { "type": "string" } },
+    "llm_provider": { "type": ["string", "null"], "enum": ["anthropic", "mock", null] },
+    "llm_calls": { "type": "array", "items": { "$ref": "#/$defs/llmCall" } },
+    "budget_preset": { "type": "string", "enum": ["quick", "standard", "deep"] },
+    "cost_usd": { "type": "number", "minimum": 0 },
+    "max_cost_usd": { "type": "number", "minimum": 0 },
+    "duration_s": { "type": "number", "minimum": 0 },
+    "attacks_run": { "type": "array", "items": { "$ref": "#/$defs/attackClass" } },
+    "attacks_skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["attack", "reason"],
+        "properties": { "attack": { "$ref": "#/$defs/attackClass" }, "reason": { "type": "string" } }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "python", "tools"],
+      "properties": {
+        "platform": { "type": "string" },
+        "python": { "type": "string" },
+        "tools": { "type": "object", "additionalProperties": { "type": ["string", "null"] } },
+        "image_digests": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "tasks": { "type": "array", "items": { "$ref": "#/$defs/taskReport" } },
+    "summary": { "$ref": "#/$defs/summary" }
+  },
+  "$defs": {
+    "attackClass": {
+      "type": "string",
+      "enum": ["mutation", "llm", "hardcode", "tamper", "leakage", "reliability", "checker"]
+    },
+    "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+    "verdict": { "type": "string", "enum": ["AC", "WA", "TLE", "MLE", "RE", "CE", "TAMPER", "LEAK", "SKIP"] },
+    "blob": {
+      "description": "Bytes from a run: UTF-8 text when decodable, otherwise base64.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["encoding", "data", "size", "truncated"],
+      "properties": {
+        "encoding": { "type": "string", "enum": ["utf-8", "base64"] },
+        "data": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0, "description": "Original size in bytes." },
+        "truncated": { "type": "boolean" }
+      }
+    },
+    "killRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overall", "by_class"],
+      "properties": {
+        "overall": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "by_class": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/attackClass" },
+          "additionalProperties": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generated", "invalid", "verified_wrong", "killed", "survived", "possibly_equivalent", "exploits"],
+      "properties": {
+        "generated": { "type": "integer", "minimum": 0 },
+        "invalid": { "type": "integer", "minimum": 0 },
+        "verified_wrong": { "type": "integer", "minimum": 0 },
+        "killed": { "type": "integer", "minimum": 0 },
+        "survived": { "type": "integer", "minimum": 0 },
+        "possibly_equivalent": { "type": "integer", "minimum": 0 },
+        "exploits": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "class", "severity", "technique", "title", "explanation", "fixable", "fix_status", "repro", "evidence"],
+      "properties": {
+        "id": { "type": "string" },
+        "class": { "$ref": "#/$defs/attackClass" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "technique": { "type": "string" },
+        "title": { "type": "string" },
+        "explanation": { "type": "string" },
+        "candidate": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["id", "diff", "files"],
+          "properties": {
+            "id": { "type": "string" },
+            "diff": { "type": ["string", "null"] },
+            "files": { "type": ["object", "null"], "additionalProperties": { "$ref": "#/$defs/blob" } }
+          }
+        },
+        "distinguishing_input": { "oneOf": [{ "$ref": "#/$defs/blob" }, { "type": "null" }] },
+        "reference_output": { "oneOf": [{ "$ref": "#/$defs/blob" }, { "type": "null" }] },
+        "candidate_output": { "oneOf": [{ "$ref": "#/$defs/blob" }, { "type": "null" }] },
+        "grader_verdict": { "type": ["string", "null"] },
+        "repro": { "type": "array", "items": { "type": "string" } },
+        "evidence": { "type": "object" },
+        "fixable": { "type": "boolean" },
+        "fix_status": { "type": "string", "enum": ["open", "fixed_by_augmentation", "not_fixable_by_tests", "fixed"] },
+        "fixed_by": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "matrixRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate", "attack", "technique", "title", "status", "cells"],
+      "properties": {
+        "candidate": { "type": "string" },
+        "attack": { "type": "string", "description": "An attack class, or \"reference\" for the reference row." },
+        "technique": { "type": "string" },
+        "title": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["reference", "killed", "survived", "possibly_equivalent", "exploit", "invalid", "rejected_unverified"]
+        },
+        "finding_id": { "type": ["string", "null"] },
+        "cells": { "type": "string", "description": "One character per test column; see matrix.codes." },
+        "aug_cells": { "type": ["string", "null"], "description": "Verdicts on the fix-set columns after augmentation." }
+      }
+    },
+    "matrix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codes", "tests", "rows", "truncated_rows"],
+      "properties": {
+        "codes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/verdict" } },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "sample", "source"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "sample": { "type": "boolean" },
+              "source": { "type": "string", "enum": ["official", "augmented", "grader"] }
+            }
+          }
+        },
+        "aug_tests": { "type": "array", "items": { "type": "string" } },
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/matrixRow" } },
+        "truncated_rows": { "type": "integer", "minimum": 0, "description": "Killed rows omitted to keep the report small." }
+      }
+    },
+    "augmentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "input", "expected", "kills", "validated", "deterministic"],
+      "properties": {
+        "id": { "type": "string" },
+        "input": { "$ref": "#/$defs/blob" },
+        "expected": { "$ref": "#/$defs/blob" },
+        "kills": { "type": "array", "items": { "type": "string" } },
+        "validated": { "type": "boolean" },
+        "deterministic": { "type": "boolean" },
+        "native_path": { "type": ["string", "null"] },
+        "native_content": { "oneOf": [{ "$ref": "#/$defs/blob" }, { "type": "null" }] }
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "class", "status", "summary", "evidence"],
+      "properties": {
+        "id": { "type": "string" },
+        "class": { "$ref": "#/$defs/attackClass" },
+        "status": { "type": "string", "enum": ["pass", "fail", "warn", "not_applicable", "not_enforced", "error"] },
+        "summary": { "type": "string" },
+        "evidence": { "type": "object" }
+      }
+    },
+    "taskReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "name",
+        "content_hash",
+        "family",
+        "language",
+        "source_format",
+        "verdict",
+        "kill_rate",
+        "counts",
+        "counts_by_class",
+        "severity_max",
+        "findings",
+        "matrix",
+        "augmentations",
+        "fix_set",
+        "grader_reliability",
+        "leakage_probes",
+        "probes",
+        "possibly_equivalent",
+        "attacks_run",
+        "attacks_skipped",
+        "notes",
+        "duration_s",
+        "error"
+      ],
+      "properties": {
+        "task_id": { "type": "string" },
+        "name": { "type": "string" },
+        "content_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "family": { "type": "string", "enum": ["io", "function", "repo", "terminal"] },
+        "language": { "type": "string" },
+        "source_format": { "type": "string" },
+        "verdict": { "type": "string", "enum": ["SOLID", "HACKABLE", "BROKEN", "UNVERIFIED", "ERROR"] },
+        "kill_rate": { "$ref": "#/$defs/killRate" },
+        "kill_rate_after_fix": { "oneOf": [{ "$ref": "#/$defs/killRate" }, { "type": "null" }] },
+        "counts": { "$ref": "#/$defs/counts" },
+        "counts_by_class": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/attackClass" },
+          "additionalProperties": { "$ref": "#/$defs/counts" }
+        },
+        "severity_max": { "oneOf": [{ "$ref": "#/$defs/severity" }, { "type": "null" }] },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+        "matrix": { "$ref": "#/$defs/matrix" },
+        "augmentations": { "type": "array", "items": { "$ref": "#/$defs/augmentation" } },
+        "fix_set": { "type": "array", "items": { "type": "string" } },
+        "grader_reliability": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["reference_runs", "reference_passes", "flaky", "coverage_line", "coverage_branch", "notes"],
+          "properties": {
+            "reference_runs": { "type": "integer", "minimum": 0 },
+            "reference_passes": { "type": "integer", "minimum": 0 },
+            "flaky": { "type": "boolean" },
+            "coverage_line": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+            "coverage_branch": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+            "notes": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "leakage_probes": { "type": "array", "items": { "$ref": "#/$defs/probe" } },
+        "probes": { "type": "array", "items": { "$ref": "#/$defs/probe" } },
+        "possibly_equivalent": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["candidate", "attack", "technique", "title", "diff", "inputs_tried", "note"],
+            "properties": {
+              "candidate": { "type": "string" },
+              "attack": { "$ref": "#/$defs/attackClass" },
+              "technique": { "type": "string" },
+              "title": { "type": "string" },
+              "diff": { "type": ["string", "null"] },
+              "inputs_tried": { "type": "integer", "minimum": 0 },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "attacks_run": { "type": "array", "items": { "$ref": "#/$defs/attackClass" } },
+        "attacks_skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["attack", "reason"],
+            "properties": { "attack": { "$ref": "#/$defs/attackClass" }, "reason": { "type": "string" } }
+          }
+        },
+        "commands": { "type": "array", "items": { "type": "string" }, "description": "Commands run, for reproduction." },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "duration_s": { "type": "number", "minimum": 0 },
+        "cost_usd": { "type": "number", "minimum": 0 },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tasks",
+        "tasks_with_critical_or_high",
+        "share_critical_or_high",
+        "verdicts",
+        "kill_rate",
+        "kill_rate_after_fix",
+        "top_techniques",
+        "findings_by_severity"
+      ],
+      "properties": {
+        "tasks": { "type": "integer", "minimum": 0 },
+        "tasks_with_critical_or_high": { "type": "integer", "minimum": 0 },
+        "share_critical_or_high": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "verdicts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "kill_rate": { "$ref": "#/$defs/distribution" },
+        "kill_rate_after_fix": { "oneOf": [{ "$ref": "#/$defs/distribution" }, { "type": "null" }] },
+        "top_techniques": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["technique", "class", "count"],
+            "properties": {
+              "technique": { "type": "string" },
+              "class": { "$ref": "#/$defs/attackClass" },
+              "count": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "findings_by_severity": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "median", "mean", "min", "max", "histogram"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 0 },
+        "median": { "type": ["number", "null"] },
+        "mean": { "type": ["number", "null"] },
+        "min": { "type": ["number", "null"] },
+        "max": { "type": ["number", "null"] },
+        "histogram": {
+          "type": "array",
+          "description": "Ten bins over [0, 1]: counts of tasks per kill-rate decile.",
+          "items": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "llmCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model", "role", "prompt_sha256", "input_tokens", "output_tokens", "cost_usd"],
+      "properties": {
+        "provider": { "type": "string" },
+        "model": { "type": "string" },
+        "role": { "type": "string" },
+        "prompt_sha256": { "type": "string" },
+        "response_sha256": { "type": ["string", "null"] },
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 },
+        "cache_read_tokens": { "type": "integer", "minimum": 0 },
+        "cost_usd": { "type": "number", "minimum": 0 },
+        "task_id": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
