@@ -119,19 +119,22 @@ def doctor() -> None:
     if settings.anthropic_configured and settings.max_cost_usd > 0:
         llm_status, llm_detail = (
             "OK",
-            f"ANTHROPIC_API_KEY set; spend cap ${settings.max_cost_usd:.2f} per run",
+            f"ANTHROPIC_API_KEY set; spend cap ${settings.max_cost_usd:.2f} per run (needs the "
+            "'anthropic' extra). The tamper agent (D) is not implemented.",
         )
     elif settings.anthropic_configured:
         llm_status, llm_detail = (
             "WARN",
-            "ANTHROPIC_API_KEY set but TROVE_MAX_COST_USD is 0; LLM attacks stay off until you set a cap",
+            "ANTHROPIC_API_KEY set but TROVE_MAX_COST_USD is 0; the plausible-wrong attack (B) stays "
+            "off until you set a cap. The tamper agent (D) is not implemented.",
         )
     else:
         llm_status, llm_detail = (
             "INFO",
-            "ANTHROPIC_API_KEY not set; plausible-wrong and tamper-agent attacks are skipped",
+            "ANTHROPIC_API_KEY not set; the plausible-wrong attack (B) is skipped. The tamper agent "
+            "(D) is not implemented, so a key does not enable it.",
         )
-    table.add_row("LLM attacks", _status(llm_status), llm_detail)
+    table.add_row("LLM attack (B)", _status(llm_status), llm_detail)
     table.add_row(
         "Cloud sandbox (E2B)",
         _status("OK" if settings.e2b_configured else "INFO"),

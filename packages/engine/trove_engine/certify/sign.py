@@ -214,7 +214,11 @@ def build_payload(
     tasks = [{"task_id": t["task_id"], "content_hash": t["content_hash"]} for t in report.get("tasks", [])]
     skipped = report.get("attacks_skipped", [])
     not_tested: list[str] = [f"{s['attack']} ({s['reason']})" for s in skipped]
-    tested = sorted(set(report.get("attacks_run", [])))
+    # A class skipped on any task (e.g. B cost-capped on some tasks of a multi-task run) must not also
+    # appear in `tested` — that would both contradict itself and overstate coverage breadth. Subtract
+    # the skipped classes, so a class is listed as tested only where it ran everywhere without a skip.
+    skipped_classes = {s["attack"] for s in skipped}
+    tested = sorted(set(report.get("attacks_run", [])) - skipped_classes)
     if report.get("llm_provider") == "mock":
         # The deterministic mock is not a real model; its LLM-class runs are not real coverage, so
         # a certificate must not list them as tested.

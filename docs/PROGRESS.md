@@ -117,8 +117,10 @@ loop (D); repo/terminal fixtures.
   LOCKED LIMIT 1)` + lease, runs the engine outside the lock, then writes findings + report + a signed
   Ed25519 certificate in one transaction. `--once` drains and exits. A `source_kind='upload'` run is
   `blocked` (untrusted; the local provider is not a security boundary) unless
-  `TROVE_UNSAFE_LOCAL_UPLOADS=1` (loud banner). A db-marked test proves two concurrent workers claim
-  each run exactly once.
+  `TROVE_UNSAFE_LOCAL_UPLOADS=1` (loud banner). The lease is captured at claim and the finalize is
+  fenced on it (re-select FOR UPDATE; write only if still `running` with the same lease), so a run
+  re-claimed after its lease expires mid-run is finalized exactly once — no duplicate findings or
+  certificates. db-marked tests cover concurrent claiming and the fence.
 - *Web + CLI.* Dev-only (404 in production until auth) `POST /api/v1/runs` + `GET /api/v1/runs/[id]`,
   a `/runs/[id]` page (status, findings, cert link, auto-refresh), and the verify page now resolves
   certs from the database first, then the file store, then the bundled demo. `trove submit <task>`

@@ -13,6 +13,12 @@ export async function POST(req: Request) {
   if (process.env.NODE_ENV === "production") {
     return new NextResponse(null, { status: 404 });
   }
+  // CSRF guard for the pre-auth dev window: a drive-by page's fetch carries Sec-Fetch-Site:
+  // cross-site/same-site. Non-browser clients (the CLI) send no such header and are allowed.
+  const site = req.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") {
+    return NextResponse.json({ error: "cross-site requests are not allowed" }, { status: 403 });
+  }
   let body: { taskPath?: string; preset?: string };
   try {
     body = (await req.json()) as { taskPath?: string; preset?: string };

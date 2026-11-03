@@ -122,3 +122,60 @@ def test_upload_run_is_blocked_on_local_provider(db: Any, monkeypatch: pytest.Mo
     assert row is not None
     assert row["status"] == "blocked"
     assert "security boundary" in (row["error"] or "")
+
+
+def test_superseded_worker_persist_is_fenced(db: Any) -> None:
+    """A worker whose lease expired mid-run and whose run was re-claimed must not write its result:
+    the ownership fence makes its persist a no-op, so no duplicate findings/certificates appear."""
+    from trove_worker.loop import _persist_success, claim_one
+
+    conn, org = db
+    _seed_runs(conn, org, 1, "bundled")
+    run_a = claim_one(conn)
+    assert run_a is not None
+    # Simulate run A's engine run outliving its lease, then a second worker re-claiming it.
+    conn.execute(
+        "update run set lease_expires_at = now() - interval '1 second' where id = %s", (run_a["id"],)
+    )
+    run_b = claim_one(conn)
+    assert run_b is not None
+    assert run_b["id"] == run_a["id"]  # B re-claimed the same run
+    assert run_b["lease_expires_at"] != run_a["lease_expires_at"]  # with a new lease
+
+    # A finishes late and tries to persist with its now-stale lease → must be discarded.
+    fake_out = {
+        "findings": [
+            {
+                "id": "F-A-1",
+                "severity": "high",
+                "class": "mutation",
+                "technique": "t",
+                "title": "x",
+                "explanation": "y",
+                "distinguishing_input": {"data": "1"},
+            }
+        ],
+        "public_id": "cert_fence_test",
+        "cert": {
+            "payload": {"public_id": "cert_fence_test"},
+            "signature": "sig",
+            "public_key": {"kty": "OKP"},
+        },
+        "report": {},
+        "verdict": "HACKABLE",
+        "kill_rate": 0.5,
+        "cost_usd": 0.0,
+        "engine_version": "test",
+    }
+    _persist_success(conn, run_a, fake_out, run_a["lease_expires_at"])
+
+    # Nothing from A was written: no cert, no findings, and the run is still B's (running).
+    certs = conn.execute("select count(*)::int n from certificate where org_id = %s", (org,)).fetchone()
+    assert certs is not None
+    assert certs["n"] == 0
+    finds = conn.execute("select count(*)::int n from finding where org_id = %s", (org,)).fetchone()
+    assert finds is not None
+    assert finds["n"] == 0
+    row = conn.execute("select status from run where id = %s", (run_a["id"],)).fetchone()
+    assert row is not None
+    assert row["status"] == "running"

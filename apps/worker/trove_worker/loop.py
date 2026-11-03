@@ -1,8 +1,12 @@
 """Worker loop: claim queued runs with FOR UPDATE SKIP LOCKED and execute them.
 
 Claiming is a single UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1), so the row lock
-is taken and released in one statement — the lease (not a held lock) protects the run while the
-engine executes outside any transaction. A crashed worker's run is reclaimed once its lease expires.
+is taken and released in one statement; the claim stamps a lease and captures it. A crashed worker's
+run is reclaimed once its lease expires. The finalizing writes are fenced on that lease: the persist/
+mark transaction re-selects the run FOR UPDATE and proceeds only if it is still `running` with the
+same lease. So a worker whose lease expired mid-run (and whose run was re-claimed by another worker)
+discards its result instead of writing duplicate findings/certificates — the run is finalized exactly
+once even when two workers overlap. After MAX_ATTEMPTS the run is no longer reclaimed.
 
 Safety: a run with source_kind='upload' carries untrusted code. Running it on the local provider is
 not a security boundary, so such a run is marked `blocked` unless TROVE_UNSAFE_LOCAL_UPLOADS=1 is set
@@ -28,6 +32,7 @@ log = logging.getLogger("trove.worker")
 
 LEASE_SECONDS = 600
 POLL_SECONDS = 2.0
+MAX_ATTEMPTS = 5  # stop reclaiming a run that keeps crashing the worker (hard crash can't persist)
 
 _CLAIM_SQL = """
 update "run" set
@@ -35,20 +40,31 @@ update "run" set
   lease_expires_at = now() + make_interval(secs => %(lease)s)
 where id = (
   select id from "run"
-  where status = 'queued' or (status = 'running' and lease_expires_at < now())
+  where (status = 'queued' or (status = 'running' and lease_expires_at < now()))
+    and attempts < %(max_attempts)s
   order by created_at
   for update skip locked
   limit 1
 )
-returning id, org_id, project_id, source_kind, task_path, preset, seed;
+returning id, org_id, project_id, source_kind, task_path, preset, seed, lease_expires_at;
 """
 
 
 def claim_one(conn: psycopg.Connection[dict[str, Any]]) -> dict[str, Any] | None:
     """Atomically claim one runnable run (queued, or running with an expired lease). Returns the row
-    or None when the queue is empty."""
-    cur = conn.execute(_CLAIM_SQL, {"lease": LEASE_SECONDS})
+    (including the stamped `lease_expires_at`, the ownership token) or None when the queue is empty."""
+    cur = conn.execute(_CLAIM_SQL, {"lease": LEASE_SECONDS, "max_attempts": MAX_ATTEMPTS})
     return cur.fetchone()
+
+
+def _still_owned(conn: psycopg.Connection[dict[str, Any]], run_id: str, lease: Any) -> bool:
+    """Inside a transaction: lock the run row and confirm this worker still owns it (running, with
+    the same lease it was claimed with). A re-claim by another worker sets a different lease, so a
+    superseded worker sees False and must not write."""
+    row = conn.execute(
+        'select status, lease_expires_at from "run" where id = %s for update', (run_id,)
+    ).fetchone()
+    return bool(row) and row["status"] == "running" and row["lease_expires_at"] == lease
 
 
 def _resolve_task_path(task_path: str) -> Path:
@@ -108,9 +124,12 @@ def _execute_engine(run: dict[str, Any]) -> dict[str, Any]:
 
 
 def _persist_success(
-    conn: psycopg.Connection[dict[str, Any]], run: dict[str, Any], out: dict[str, Any]
+    conn: psycopg.Connection[dict[str, Any]], run: dict[str, Any], out: dict[str, Any], lease: Any
 ) -> None:
     with conn.transaction():
+        if not _still_owned(conn, run["id"], lease):
+            log.warning("run %s was re-claimed by another worker; discarding this result", run["id"])
+            return
         for f in out["findings"]:
             dist = (f.get("distinguishing_input") or {}).get("data")
             conn.execute(
@@ -159,22 +178,32 @@ def _persist_success(
 
 
 def _mark(
-    conn: psycopg.Connection[dict[str, Any]], run_id: str, status: str, error: str | None = None
+    conn: psycopg.Connection[dict[str, Any]],
+    run_id: str,
+    status: str,
+    lease: Any,
+    error: str | None = None,
 ) -> None:
-    conn.execute(
-        'update "run" set status = %s, error = %s, finished_at = now(), lease_expires_at = null '
-        "where id = %s",
-        (status, error, run_id),
-    )
+    with conn.transaction():
+        if not _still_owned(conn, run_id, lease):
+            log.warning("run %s was re-claimed by another worker; not marking %s", run_id, status)
+            return
+        conn.execute(
+            'update "run" set status = %s, error = %s, finished_at = now(), lease_expires_at = null '
+            "where id = %s",
+            (status, error, run_id),
+        )
 
 
 def process_run(conn: psycopg.Connection[dict[str, Any]], run: dict[str, Any]) -> str:
     """Execute one claimed run and persist the outcome. Returns the final status."""
+    lease = run["lease_expires_at"]  # ownership token captured at claim; fences the finalizing writes
     if run["source_kind"] == "upload" and os.environ.get("TROVE_UNSAFE_LOCAL_UPLOADS") != "1":
         _mark(
             conn,
             run["id"],
             "blocked",
+            lease,
             "uploaded tasks are untrusted; the local provider is not a security boundary. Run under "
             "Docker, or set TROVE_UNSAFE_LOCAL_UPLOADS=1 to allow local execution (dev only).",
         )
@@ -189,9 +218,9 @@ def process_run(conn: psycopg.Connection[dict[str, Any]], run: dict[str, Any]) -
         out = _execute_engine(run)
     except Exception as exc:
         log.exception("run %s failed", run["id"])
-        _mark(conn, run["id"], "failed", f"{type(exc).__name__}: {exc}")
+        _mark(conn, run["id"], "failed", lease, f"{type(exc).__name__}: {exc}")
         return "failed"
-    _persist_success(conn, run, out)
+    _persist_success(conn, run, out, lease)
     log.info("run %s succeeded: %s, kill %.0f%%", run["id"], out["verdict"], out["kill_rate"] * 100)
     return "succeeded"
 
