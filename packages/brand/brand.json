@@ -1,0 +1,13 @@
+{
+  "productName": "Trove",
+  "cliName": "trove",
+  "pypiName": "trove-integrity",
+  "oneLiner": "Trove finds the reward hacks in AI training tasks before the model does, then proves the fix.",
+  "eyebrow": "Test integrity for RL environments",
+  "tagline": "Find the reward hacks before your model does.",
+  "killRateLabel": "kill rate",
+  "contactEmail": "nuraziz@uchicago.edu",
+  "securityEmail": "nuraziz@uchicago.edu",
+  "repoUrl": "",
+  "showRepoLink": false
+}

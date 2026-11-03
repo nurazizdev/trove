@@ -1,0 +1,10 @@
+Trove engine (trove-integrity)
+Copyright 2026 Trove
+
+This product includes software developed for the Trove project.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Methodology credits: the stress-testing, generator/validator/checker and
+"invocation" practices are adapted from competitive-programming problem
+preparation (for example Codeforces Polygon). Mutation operators follow the
+mutation-testing literature. No third-party source code is vendored.

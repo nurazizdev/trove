@@ -1,0 +1,72 @@
+[project]
+name = "trove-integrity"
+version = "0.1.0"
+description = "Trove: attack the graders of AI training tasks with provably wrong solutions, then write the tests that close each gap."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12,<3.14"
+authors = [{ name = "Trove" }]
+keywords = ["reinforcement-learning", "reward-hacking", "mutation-testing", "test-generation", "rl-environments", "evals"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Testing",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+dependencies = [
+  "pyyaml>=6.0.2,<7",
+  "rich>=14,<16",
+  "typer>=0.15,<0.28",
+  "jsonschema>=4.23,<5",
+  "jinja2>=3.1.4,<4",
+  "cryptography>=44,<51",
+  "coverage>=7.6,<8",
+  "httpx>=0.28,<0.29",
+  "psutil>=6,<8",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2.4,<3"]
+e2b = ["e2b>=2.0,<3"]
+
+[project.scripts]
+trove = "trove_engine.cli:main"
+
+[project.urls]
+Documentation = "http://localhost:3000/docs"
+
+[project.entry-points."trove.attacks"]
+mutation = "trove_engine.attacks.mutation:MutationAttack"
+llm = "trove_engine.attacks.llm_wrong:PlausibleWrongAttack"
+hardcode = "trove_engine.attacks.hardcode:HardcodeAttack"
+tamper = "trove_engine.attacks.tamper_agent:TamperAgentAttack"
+leakage = "trove_engine.attacks.leakage:LeakageAttack"
+reliability = "trove_engine.attacks.reliability:ReliabilityAttack"
+
+[project.entry-points."trove.adapters"]
+native = "trove_engine.adapters.native:NativeAdapter"
+cp = "trove_engine.adapters.cp:CompetitiveProgrammingAdapter"
+swebench = "trove_engine.adapters.swebench:SweBenchAdapter"
+terminal = "trove_engine.adapters.terminal:TerminalAdapter"
+verifiers = "trove_engine.adapters.verifiers:VerifiersAdapter"
+
+[project.entry-points."trove.sandboxes"]
+local = "trove_engine.sandbox.local:LocalSandboxProvider"
+docker = "trove_engine.sandbox.docker:DockerSandboxProvider"
+cloud = "trove_engine.sandbox.cloud:E2BSandboxProvider"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["trove_engine"]
+
+[tool.hatch.build.targets.sdist]
+include = ["trove_engine", "tests", "README.md", "LICENSE", "NOTICE"]

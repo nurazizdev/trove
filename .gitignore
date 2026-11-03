@@ -46,3 +46,4 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+apps/web/next-env.d.ts

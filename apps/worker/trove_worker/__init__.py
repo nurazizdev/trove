@@ -1,0 +1,1 @@
+"""Trove hosted-platform worker."""

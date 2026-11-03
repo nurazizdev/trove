@@ -1,0 +1,18 @@
+{
+  "name": "trove",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "corepack enable && pip install --user uv && pnpm install && ~/.local/bin/uv sync --all-packages && git config core.hooksPath .githooks",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "web" } },
+  "remoteEnv": { "TROVE_SANDBOX": "docker" },
+  "customizations": {
+    "vscode": {
+      "extensions": ["charliermarsh.ruff", "ms-python.python", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"]
+    }
+  }
+}

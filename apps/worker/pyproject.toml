@@ -1,0 +1,27 @@
+[project]
+name = "trove-worker"
+version = "0.1.0"
+description = "Trove hosted-platform worker: claims queued runs from Postgres and executes the engine."
+requires-python = ">=3.12,<3.14"
+license = "LicenseRef-Proprietary"
+dependencies = [
+  "trove-integrity",
+  "psycopg[binary]>=3.2,<4",
+]
+
+[project.optional-dependencies]
+sentry = ["sentry-sdk>=2.20,<3"]
+s3 = ["boto3>=1.35,<2"]
+
+[project.scripts]
+trove-worker = "trove_worker.main:main"
+
+[tool.uv.sources]
+trove-integrity = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["trove_worker"]

@@ -1,0 +1,32 @@
+name: nightly-benchmark
+
+# Runs the seeded-flaw fixture benchmark every night and opens a pull request that updates
+# docs/benchmarks.md with the measured recall and false-alarm numbers.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: uv sync --all-packages --locked
+      - name: Run the fixture benchmark (keyless, Docker sandbox)
+        run: uv run python examples/benchmark.py --preset standard --sandbox docker --write-docs docs/benchmarks.md
+      - uses: peter-evans/create-pull-request@v8
+        with:
+          branch: bot/nightly-benchmark
+          title: "docs: nightly fixture benchmark"
+          commit-message: "docs: update fixture benchmark results"
+          body: "Automated run of `examples/benchmark.py`. Numbers are measured, not edited."
+          add-paths: docs/benchmarks.md

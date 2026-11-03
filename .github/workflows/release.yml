@@ -1,0 +1,53 @@
+name: release
+
+# Prepared, not run: builds the engine distributions, the SBOM and the container images on a
+# version tag. Publishing steps are disabled until the founder enables them.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: uv build --package trove-integrity --out-dir dist
+      - name: SBOM
+        run: |
+          uv sync --package trove-integrity --no-dev
+          uvx --from cyclonedx-bom cyclonedx-py environment .venv --output-format JSON -o dist/sbom-cli.cdx.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-dist
+          path: dist/
+      - name: Publish to PyPI (disabled)
+        if: false
+        run: uv publish dist/*.whl dist/*.tar.gz
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build engine image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: packages/engine/Dockerfile
+          push: false
+          tags: trove-engine:${{ github.ref_name }}
+      - name: Build worker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/worker/Dockerfile
+          push: false
+          tags: trove-worker:${{ github.ref_name }}

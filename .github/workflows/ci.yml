@@ -1,0 +1,108 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install
+        run: uv sync --all-packages --locked
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Types
+        run: uv run pyright
+      - name: Tests (keyless; Docker sandbox suite runs where Docker exists)
+        run: uv run pytest --timeout=600
+      - name: Fixture benchmark (keyless)
+        run: uv run python examples/benchmark.py --quick --out bench-${{ matrix.os }}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-${{ matrix.os }}
+          path: bench-${{ matrix.os }}.json
+          if-no-files-found: ignore
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --all-packages --locked
+      - name: Lint
+        run: pnpm -r --if-present lint
+      - name: Types
+        run: pnpm -r --if-present typecheck
+      - name: Unit tests
+        run: pnpm -r --if-present test
+      - name: Build
+        run: pnpm --filter @trove/web build
+      - name: Install Playwright browsers
+        run: pnpm --filter @trove/web exec playwright install --with-deps chromium
+      - name: End-to-end tests (embedded Postgres, local sandbox)
+        run: pnpm --filter @trove/web test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+      - name: Secret scan
+        run: node scripts/secret-scan.mjs --all
+      - name: JavaScript dependency audit
+        run: pnpm audit --prod --audit-level high
+      - name: Python dependency audit
+        run: |
+          uv export --all-packages --no-dev --no-hashes --format requirements-txt > requirements-audit.txt
+          uvx pip-audit -r requirements-audit.txt
+      - name: SBOM for the CLI (CycloneDX)
+        run: |
+          uv sync --package trove-integrity --no-dev
+          uvx --from cyclonedx-bom cyclonedx-py environment .venv --output-format JSON -o sbom-cli.cdx.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom-cli
+          path: sbom-cli.cdx.json

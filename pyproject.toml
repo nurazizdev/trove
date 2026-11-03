@@ -1,0 +1,63 @@
+# uv workspace root (virtual: it is not itself a package).
+[tool.uv.workspace]
+members = ["packages/engine", "apps/worker"]
+
+[dependency-groups]
+dev = [
+  "pytest==9.2.0",
+  "pytest-cov==7.1.0",
+  "pytest-timeout==2.4.0",
+  "hypothesis==6.170.14",
+  "ruff==0.17.3",
+  "pyright==1.1.414",
+  "types-PyYAML",
+  "types-jsonschema",
+  "types-psutil",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["examples", "audits/sources", ".data", ".cache", "docs", "**/*.md", "**/node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "S", "C4", "PIE", "PT", "RET", "TID"]
+ignore = [
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004",  # complexity heuristics; reviewed by hand
+  "S101",    # assert is fine in tests
+  "S603", "S607",  # subprocess use is the product; inputs are controlled and sandboxed
+  "S311",    # random is used for seeded test generation, not crypto
+  "S404",
+  "RUF001", "RUF002", "RUF003",  # unicode in docs/strings is intentional
+  "PLC0415", # local imports keep optional dependencies optional
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["trove_engine", "trove_worker"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "PLR", "B011"]
+
+[tool.pyright]
+include = ["packages/engine/trove_engine", "apps/worker/trove_worker"]
+exclude = ["**/node_modules", "**/__pycache__", "examples", "audits/sources", ".data", ".cache"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportPrivateUsage = false
+
+[tool.pytest.ini_options]
+testpaths = ["packages/engine/tests", "apps/worker/tests"]
+addopts = "-q --strict-markers"
+timeout = 300
+markers = [
+  "docker: requires a working Docker daemon (skipped otherwise)",
+  "slow: long-running integration test",
+  "db: requires a running Postgres (TROVE_TEST_DATABASE_URL)",
+]
