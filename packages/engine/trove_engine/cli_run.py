@@ -461,13 +461,59 @@ def submit(
     project: Annotated[str | None, typer.Option("--project", help="Target project id or slug.")] = None,
     preset: Annotated[str, typer.Option(help="quick|standard|deep")] = "standard",
 ) -> None:
-    """Upload a task or dataset to the hosted platform and start a run."""
+    """Submit a task to the hosted platform and follow the run to its certificate.
+
+    Against the local dev server (`pnpm dev`) this submits a bundled first-party task by path, which
+    the worker runs and certifies. A hosted deployment uploads arbitrary tasks, which are untrusted
+    and run under Docker; the run API is dev-only until auth ships.
+    """
     import os
 
-    if not os.environ.get("TROVE_API_KEY"):
+    import httpx
+
+    base = ctx_api_url().rstrip("/")
+    key = os.environ.get("TROVE_API_KEY", "").strip()
+    headers = {"x-api-key": key} if key else {}
+    try:
+        resp = httpx.post(
+            f"{base}/api/v1/runs",
+            json={"taskPath": str(path), "preset": preset, "project": project},
+            headers=headers,
+            timeout=30.0,
+        )
+    except httpx.HTTPError as exc:
+        err.print(f"[red]Could not reach the server at {base}: {exc}[/] (start it with `pnpm dev`).")
+        raise typer.Exit(1) from exc
+    if resp.status_code == 404:
         err.print(
-            "[yellow]Set TROVE_API_KEY (see `trove login`) and start the hosted server to submit runs.[/]"
+            "[yellow]The run API is dev-only until auth ships. Start the local server with "
+            "`pnpm dev` and submit a bundled task under examples/.[/]"
         )
         raise typer.Exit(2)
-    console.print(f"Would upload {path} to project {project or '(default)'} and start a {preset} run.")
-    console.print("The upload + run API is served by the hosted platform; see docs/DEPLOY.md.")
+    if resp.status_code >= 300:
+        err.print(f"[red]Submit failed ({resp.status_code}): {resp.text}[/]")
+        raise typer.Exit(1)
+    run_id = resp.json()["id"]
+    console.print(f"Run [bold]{run_id}[/] queued  ·  {base}/runs/{run_id}")
+    console.print("Waiting for the worker ...")
+    terminal = {"succeeded", "failed", "blocked", "canceled"}
+    for _ in range(150):
+        time.sleep(2)
+        try:
+            status_resp = httpx.get(f"{base}/api/v1/runs/{run_id}", headers=headers, timeout=30.0)
+        except httpx.HTTPError:
+            continue
+        if status_resp.status_code != 200:
+            continue
+        info = status_resp.json()
+        if info["status"] in terminal:
+            if info["status"] == "succeeded":
+                console.print(
+                    f"[green]{info.get('verdict')}[/] · kill rate {(info.get('killRate') or 0) * 100:.0f}%"
+                )
+                if info.get("publicCertId"):
+                    console.print(f"Certificate: {base}/verify/{info['publicCertId']}")
+            else:
+                err.print(f"[yellow]Run {info['status']}: {info.get('error') or ''}[/]")
+            return
+    err.print("[yellow]Timed out waiting for the run; check the run page above.[/]")
