@@ -56,9 +56,27 @@ class CertificatePayload:
         }
 
 
+def _jcs_numbers(value: Any) -> Any:
+    """Normalize numbers so the canonical form is reproducible across languages (ECMAScript number
+    formatting, as in RFC 8785 JCS): an integral float like 1.0 serializes as 1, matching
+    JSON.stringify in the JS verifier. Non-integral floats (e.g. 0.75) already match."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {k: _jcs_numbers(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_jcs_numbers(v) for v in value]
+    return value
+
+
 def canonical_bytes(payload: dict[str, Any]) -> bytes:
-    """Canonical JSON used for signing: sorted keys, compact separators, UTF-8."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    """Canonical JSON used for signing: sorted keys, compact separators, UTF-8, JCS-style numbers so
+    a JS verifier reproduces the exact bytes."""
+    return json.dumps(
+        _jcs_numbers(payload), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
 
 
 def _b64(data: bytes) -> str:

@@ -100,7 +100,7 @@ const FAQ = [
   },
   {
     q: "Can the lab verify the certificate?",
-    a: "Certificates are signed with Ed25519 and carry an explicit scope. Anyone with the public key can verify one offline. A public verify page and a published key ship with the hosted platform.",
+    a: "Yes. Certificates are signed with Ed25519 and carry an explicit scope (tested vs not tested). The public key is published at /.well-known/trove-keys.json, and a public verify page checks the signature without revealing task contents — try it on the sample certificate.",
   },
 ];
 

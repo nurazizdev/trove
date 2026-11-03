@@ -10,10 +10,16 @@ Brief: [`BUILD_BRIEF.md`](BUILD_BRIEF.md).
 | 0 Foundations | done |
 | 1 Engine core (keyless) | done |
 | 2 LLM attacks, repo/terminal, fixer | mostly done (LLM full loop with a key not run; repo/terminal detection thin) |
-| 3 Website | done (Lighthouse ≥95 measured; Playwright/axe + security headers pending) |
-| 4 Hosted platform (local) | not started |
+| 3 Website | done (Lighthouse ≥95, Playwright + axe, security headers, analytics hooks — all in place) |
+| 4 Hosted platform (local) | in progress |
 | 5 Audit tooling | scaffolded in Phase 1 (benchmark harness); dataset importers pending |
-| 6 SHOULD items and docs | in progress |
+| 6 SHOULD items and docs | docs done; SHOULD items pending |
+
+**Latest measured numbers:** keyless benchmark recall **100% (25/25)**, false-alarm rate **0%
+(0/10)**, fix gate **18/20** (the 2 shortfalls are checker fixtures — a lenient checker can't be
+fixed by adding tests; see `benchmarks.md`). Coverage: 12 of 30 flaw types; fixtures were
+engine-aware (a coverage benchmark, not an independent red-team). Website Lighthouse 100/97/100/100
+desktop & mobile, axe clean. Demo `count-greater`: 75% → 100% (SOLID) after a real `fix --apply`.
 
 ## How to demo this in 3 minutes (see docs/demo-script.md for the full script)
 

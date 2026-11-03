@@ -64,6 +64,7 @@ export const FOOTER_SECTIONS = [
     title: "Company",
     links: [
       { label: "Security", href: "/security" },
+      { label: "Verify a certificate", href: "/verify/cert_demo_countgreater" },
       { label: "Public audit", href: "/audit" },
       { label: "Blog", href: "/blog" },
       { label: "Privacy", href: "/privacy" },

@@ -50,3 +50,17 @@ test("sample report passes an axe check", async ({ page }) => {
   const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   expect(serious, JSON.stringify(serious.map((v) => v.id))).toEqual([]);
 });
+
+test("certificate verify page validates the demo certificate", async ({ page }) => {
+  await page.goto("/verify/cert_demo_countgreater");
+  await expect(page.getByText(/Signature valid/)).toBeVisible();
+  await expect(page.getByText(/not a security boundary/).first()).toBeVisible(); // honest local-mode scope
+});
+
+test("well-known keys endpoint serves a JWK set", async ({ request }) => {
+  const res = await request.get("/.well-known/trove-keys.json");
+  expect(res.ok()).toBeTruthy();
+  const body = await res.json();
+  expect(body.keys[0].kty).toBe("OKP");
+  expect(body.keys[0].crv).toBe("Ed25519");
+});
