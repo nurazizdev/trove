@@ -105,12 +105,21 @@ pre-commit hook. All lint/type/test gates green on Windows.
 **Pending for the Phase 3 gate:** Playwright e2e + axe tests; security headers (CSP/HSTS/etc.) in
 `next.config`; analytics no-op hooks.
 
-## Phase 4 — Hosted platform (not started)
+## Phase 4 — Hosted platform (partial — certificate verify slice done)
 
-Auth, orgs, projects, uploads, the Postgres job queue + worker, dashboard, findings workflow, API
-keys, REST + OpenAPI, certificates with the verify page and badge, retention/deletion, audit log.
-The engine side of certificates is done (Ed25519 signing, verification, scope; 5 tests pass); the
-web verify page and storage are not built. The security page frames these as commitments.
+**Done:** certificates end to end. The engine signs Ed25519 certificates with an explicit scope (5
+tests). The website has a real **public verify page** (`/verify/[id]`) that checks the signature in
+Node against the **published key** (`/.well-known/trove-keys.json`), a **badge** (`/badge/[id].svg`),
+and a real demo certificate that verifies (cross-language canonical JSON handled). 2 e2e tests cover
+it. `pnpm dev` boots the embedded Postgres, web and worker together (verified).
+
+**Not built:** auth + organizations (better-auth), projects, task uploads, the Postgres job queue
+with `SELECT … FOR UPDATE SKIP LOCKED` wired to the engine (the `SKIP LOCKED` pattern is proven in a
+spike), the dashboard (projects / run / findings pages), API keys, the REST API + OpenAPI,
+retention/deletion, and the audit log. The Drizzle schema and better-auth setup are the next step
+(research notes for both are in `docs/notes/`). The worker currently idles; the full run flow
+(upload → claim → engine → findings → certificate) is the main remaining work. The security page
+frames the hosted data-handling features as commitments, not present-tense claims.
 
 ## Phase 5 — Audit tooling (partial)
 
