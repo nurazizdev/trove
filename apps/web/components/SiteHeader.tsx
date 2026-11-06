@@ -11,7 +11,7 @@ export function SiteHeader() {
           {BRAND.productName}
         </Link>
         <nav className="site-nav" aria-label="Primary">
-          <span className="nav-links" style={{ display: "contents" }}>
+          <span className="nav-links">
             {NAV.map((item) => (
               <Link key={item.href} href={item.href}>
                 {item.label}

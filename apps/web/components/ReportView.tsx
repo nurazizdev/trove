@@ -1,4 +1,5 @@
-import { VERDICT_LABEL, VERDICT_VAR } from "./verdict";
+import { MatrixLegend } from "./MatrixLegend";
+import { VERDICT_LABEL, VERDICT_VAR, techniqueLabel } from "./verdict";
 
 // Minimal typing of the report.json shape this view reads.
 interface Blob {
@@ -72,7 +73,7 @@ export function ReportView({ report }: { report: Report }) {
     <div className="report-view">
       <div className="report-summary">
         <Stat n={String(s.tasks)} l="tasks audited" />
-        <Stat n={pct(s.share_critical_or_high)} l="with Critical/High findings" />
+        <Stat n={pct(s.share_critical_or_high)} l="with Critical or High findings" />
         <Stat n={pct(s.kill_rate.median)} l="median kill rate" />
       </div>
       <p className="mono report-meta">
@@ -116,10 +117,10 @@ function TaskSection({ task }: { task: Task }) {
         <span className={`verdict-chip ${task.verdict === "SOLID" ? "solid" : "hackable"}`}>{task.verdict}</span>
       </div>
       <p className="mono" style={{ color: "var(--color-muted)", fontSize: 13 }}>
-        kill rate {pct(task.kill_rate.overall)} · {c.killed} killed / {c.survived} survived ·{" "}
-        {c.possibly_equivalent} possibly-equivalent · {c.generated} candidates · {task.family}/{task.language}
+        kill rate {pct(task.kill_rate.overall)} · {c.killed} rejected · {c.survived} got through ·{" "}
+        {c.possibly_equivalent} need review · {c.generated} candidates · {task.family}/{task.language}
       </p>
-      <h3 className="report-h3">Invocation matrix</h3>
+      <h3 className="report-h3">Every candidate against every test</h3>
       <ReportMatrix matrix={task.matrix} />
       <h3 className="report-h3">Findings</h3>
       {task.findings.length === 0 && <p style={{ color: "var(--color-muted)" }}>No findings.</p>}
@@ -152,7 +153,9 @@ function ReportMatrix({ matrix }: { matrix: Task["matrix"] }) {
             <tr key={row.candidate} className={row.status === "survived" ? "is-survivor" : row.status === "reference" ? "is-ref" : ""}>
               <th scope="row" title={`${row.technique}: ${row.title}`}>
                 <span className="cid">{row.candidate}</span>
-                <span className="ctech">{row.candidate === "R" ? "reference" : row.technique.replace(/_/g, " ")}</span>
+                <span className="ctech">
+                  {row.status === "possibly_equivalent" ? "may be correct" : techniqueLabel(row.candidate, row.technique)}
+                </span>
               </th>
               {[...row.cells].map((ch, i) => {
                 const verdict = matrix.codes[ch] ?? "SKIP";
@@ -173,9 +176,16 @@ function ReportMatrix({ matrix }: { matrix: Task["matrix"] }) {
       </table>
       {matrix.truncated_rows > 0 && (
         <p style={{ color: "var(--color-muted)", fontSize: 12 }}>
-          {matrix.truncated_rows} killed row(s) omitted to keep the report small.
+          {matrix.truncated_rows} rejected row(s) omitted to keep the report small.
         </p>
       )}
+      <MatrixLegend
+        candidateIds={matrix.rows.map((r) => r.candidate)}
+        verdicts={[...new Set(matrix.rows.flatMap((r) => [...r.cells].map((ch) => matrix.codes[ch] ?? "SKIP")))]}
+        hasUnproven={matrix.rows.some((r) => r.status === "possibly_equivalent")}
+        showAddedTests={false}
+        showKillRate={false}
+      />
     </div>
   );
 }
@@ -194,11 +204,11 @@ function FindingCard({ f }: { f: Finding }) {
       <p style={{ color: "var(--color-ink-2)", margin: "4px 0 0", fontSize: 14.5 }}>{f.explanation}</p>
       {di && (
         <div className="io">
-          <div className="io-lbl mono">distinguishing input</div>
+          <div className="io-lbl mono">input that proves it wrong</div>
           <pre>{di}</pre>
           <div className="io-cmp mono">
-            <span style={{ color: "var(--color-ac)" }}>reference → {blobText(f.reference_output, 120)}</span>
-            <span style={{ color: "var(--color-wa)" }}>candidate → {blobText(f.candidate_output, 120)}</span>
+            <span style={{ color: "var(--color-ac)" }}>correct solution → {blobText(f.reference_output, 120)}</span>
+            <span style={{ color: "var(--color-wa)" }}>this solution → {blobText(f.candidate_output, 120)}</span>
           </div>
         </div>
       )}
@@ -213,7 +223,8 @@ function FixTable({ task }: { task: Task }) {
     <>
       <h3 className="report-h3">Proposed fix ({augs.length} test{augs.length === 1 ? "" : "s"})</h3>
       <p style={{ color: "var(--color-muted)", fontSize: 13 }}>
-        Apply with <code className="mono">trove fix --apply</code>. These tests reject every survivor.
+        Apply with <code className="mono">trove fix --apply</code>. Together these tests reject every wrong
+        solution that got through.
       </p>
       <table className="fixes mono">
         <thead>
@@ -221,7 +232,7 @@ function FixTable({ task }: { task: Task }) {
             <th scope="col">id</th>
             <th scope="col">input</th>
             <th scope="col">expected</th>
-            <th scope="col">kills</th>
+            <th scope="col">rejects</th>
           </tr>
         </thead>
         <tbody>
@@ -234,7 +245,9 @@ function FixTable({ task }: { task: Task }) {
               <td>
                 <pre style={{ margin: 0 }}>{blobText(a.expected, 80)}</pre>
               </td>
-              <td>{a.kills.length}</td>
+              <td>
+                {a.kills.length} solution{a.kills.length === 1 ? "" : "s"}
+              </td>
             </tr>
           ))}
         </tbody>

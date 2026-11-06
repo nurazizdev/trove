@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { type HeroData, VERDICT_LABEL, VERDICT_VAR } from "./verdict";
+import { MatrixLegend } from "./MatrixLegend";
+import { type HeroData, VERDICT_LABEL, VERDICT_VAR, techniqueLabel } from "./verdict";
 
 /**
  * The hero's signature: a real invocation matrix from a live engine run.
@@ -54,6 +55,12 @@ export function InvocationMatrix({ data }: { data: HeroData }) {
   const afterFixVerdict = data.verdictAfterFix ?? "SOLID";
   const killRate = phase === 2 ? afterFixRate : (data.killRate ?? 0);
   const fixCount = data.fixTests.length;
+  // Verdicts that can appear in the table (fix columns only ever show AC or WA).
+  const legendVerdicts = useMemo(() => {
+    const seen = new Set<string>(fixCount > 0 ? ["AC", "WA"] : []);
+    for (const r of data.rows) for (const ch of r.cells) seen.add(data.codes[ch] ?? "SKIP");
+    return [...seen];
+  }, [data.rows, data.codes, fixCount]);
 
   return (
     <figure className="matrix-figure" aria-labelledby="matrix-cap">
@@ -98,7 +105,9 @@ export function InvocationMatrix({ data }: { data: HeroData }) {
                 <tr key={row.candidate} className={isSurvivor ? "is-survivor" : row.status === "reference" ? "is-ref" : ""}>
                   <th scope="row" title={`${row.technique}: ${row.title}`}>
                     <span className="cid">{row.candidate}</span>
-                    <span className="ctech">{rowLabel(row.candidate, row.technique)}</span>
+                    <span className="ctech">
+                      {row.status === "possibly_equivalent" ? "may be correct" : techniqueLabel(row.candidate, row.technique)}
+                    </span>
                   </th>
                   {data.tests.map((t, i) => {
                     const code = row.cells[i] ?? "-";
@@ -124,25 +133,28 @@ export function InvocationMatrix({ data }: { data: HeroData }) {
       <figcaption className="matrix-foot mono" aria-live="polite">
         {phase < 2 ? (
           <>
-            <span className="dot wa" /> {survivorIds.size} wrong solution{survivorIds.size === 1 ? "" : "s"} accepted —{" "}
-            <em>AC, should be WA</em>
+            <span className="dot wa" /> {survivorIds.size} wrong solution{survivorIds.size === 1 ? "" : "s"} pass every
+            test — <em>AC where it should be WA</em>
           </>
         ) : (
           <>
-            <span className="dot ac" /> every wrong solution now rejected · verified against the reference
+            <span className="dot ac" /> {fixCount > 0 ? `Trove added ${fixCount} test${fixCount === 1 ? "" : "s"}: ` : ""}every
+            proven-wrong solution now fails at least one
           </>
         )}
       </figcaption>
+      <MatrixLegend
+        candidateIds={data.rows.map((r) => r.candidate)}
+        verdicts={legendVerdicts}
+        hasUnproven={data.rows.some((r) => r.status === "possibly_equivalent")}
+        showAddedTests={fixCount > 0}
+        showKillRate
+      />
       <p className="matrix-provenance mono">
         real run · engine {data.engineVersion} · sandbox {data.sandbox} · {data.counts.generated} candidates
       </p>
     </figure>
   );
-}
-
-function rowLabel(candidate: string, technique: string): string {
-  if (candidate === "R") return "reference";
-  return technique.replace(/_/g, " ");
 }
 
 function Cell({ verdict, shown, survivorBeat }: { verdict: string; shown: boolean; survivorBeat: boolean }) {

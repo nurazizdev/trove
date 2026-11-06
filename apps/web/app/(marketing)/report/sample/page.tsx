@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ReportView, type Report } from "@/components/ReportView";
+import { ALL_TASK_VERDICTS } from "@/components/verdict";
 import reportData from "@/lib/demo/sample-report.json";
 
 const report = reportData as unknown as Report;
@@ -30,8 +31,52 @@ export default function SampleReport() {
             </Link>
           </p>
         </div>
+        <ReportGuide />
         <ReportView report={report} />
       </div>
     </section>
+  );
+}
+
+/** A short key to the report's vocabulary, so a first-time reader can follow it top to bottom. */
+function ReportGuide() {
+  const items = [
+    {
+      t: "Verdict",
+      d: ALL_TASK_VERDICTS,
+    },
+    {
+      t: "Kill rate",
+      d: "The share of proven-wrong solutions the tests reject. 100% means none got through.",
+    },
+    {
+      t: "Candidates",
+      d: "Solutions Trove built to be wrong, the way a cheating model would, plus the task’s correct solution (R) for comparison.",
+    },
+    {
+      t: "Findings",
+      d: "Each one is either a wrong solution the grader accepted, with an input on which it gives a different answer from the correct solution, or a way to get rewarded without solving the task, such as leaked answers. Critical means reward without solving the task, or a correct solution that is actually wrong; High means a plausible wrong solution passes.",
+    },
+    {
+      t: "Need review",
+      d: "Candidates Trove could not prove wrong. They might be correct, so they are listed separately and never counted as findings.",
+    },
+    {
+      t: "Proposed fix",
+      d: "The new tests that reject every wrong solution that got through. The methodology at the end lists which attacks ran and which were skipped, and why.",
+    },
+  ];
+  return (
+    <details className="report-guide" open>
+      <summary>How to read this report</summary>
+      <dl>
+        {items.map((i) => (
+          <div key={i.t}>
+            <dt>{i.t}</dt>
+            <dd>{i.d}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

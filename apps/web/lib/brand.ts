@@ -16,19 +16,19 @@ export interface Stat {
 export const STATS: Stat[] = [
   {
     value: "~60%",
-    claim: "share of known-wrong solutions the best automatic test generators exclude",
+    claim: "of known-wrong solutions are caught by the best automatic test generators — the rest get through",
     source: "TC-Bench, ICLR 2026",
     href: "https://arxiv.org/abs/2510.08720",
   },
   {
     value: "54%",
-    claim: "how often GPT-5 exploited deliberately conflicting tests in one study",
+    claim: "of the time, GPT-5 cheated on deliberately conflicting tests in one study",
     source: "ImpossibleBench, 2025",
     href: "https://arxiv.org/html/2510.20270v1",
   },
   {
     value: "$200–$2,000",
-    claim: "typical cost of a single RL task",
+    claim: "typical cost to build a single RL task",
     source: "Epoch AI, 2026",
     href: "https://epoch.ai/gradient-updates/state-of-rl-envs",
   },
